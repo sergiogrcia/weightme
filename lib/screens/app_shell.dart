@@ -4,10 +4,8 @@ import '../services/weight_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_bottom_navigation.dart';
 import 'add_weight_screen.dart';
-import 'calculator_screen.dart';
 import 'history_screen.dart';
 import 'home_screen.dart';
-import 'onboarding/onboarding_flow_screen.dart';
 import 'profile_screen.dart';
 
 class AppShell extends StatefulWidget {
@@ -28,7 +26,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _selectDestination(int index) {
-    if (index >= 0 && index <= 4) {
+    if (index >= 0 && index <= 3) {
       setState(() => _currentIndex = index);
     }
   }
@@ -49,17 +47,6 @@ class _AppShellState extends State<AppShell> {
           );
         }
 
-        if (!_weightService.profile.isOnboardingCompleted) {
-          return OnboardingFlowScreen(
-            weightService: _weightService,
-            onCompleted: () {
-              setState(() {
-                _currentIndex = 0;
-              });
-            },
-          );
-        }
-
         return Scaffold(
           body: IndexedStack(
             index: _currentIndex,
@@ -73,7 +60,6 @@ class _AppShellState extends State<AppShell> {
                 weightService: _weightService,
                 onCancel: () => _selectDestination(0),
               ),
-              CalculatorScreen(weightService: _weightService),
               ProfileScreen(weightService: _weightService),
             ],
           ),

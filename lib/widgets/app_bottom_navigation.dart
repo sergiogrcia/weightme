@@ -44,16 +44,10 @@ class AppBottomNavigation extends StatelessWidget {
               onPressed: () => onDestinationSelected(2),
             ),
             _NavigationIcon(
-              icon: Icons.calculate_outlined,
-              label: 'Calculadora',
-              selected: currentIndex == 3,
-              onPressed: () => onDestinationSelected(3),
-            ),
-            _NavigationIcon(
               icon: Icons.person_outline_rounded,
               label: 'Perfil',
-              selected: currentIndex == 4,
-              onPressed: () => onDestinationSelected(4),
+              selected: currentIndex == 3,
+              onPressed: () => onDestinationSelected(3),
             ),
           ],
         ),
