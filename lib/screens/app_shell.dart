@@ -4,7 +4,6 @@ import '../services/weight_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_bottom_navigation.dart';
 import 'add_weight_screen.dart';
-import 'history_screen.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
 
@@ -17,6 +16,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _currentIndex = 0;
+  int _addVisitToken = 0;
   final _weightService = WeightService();
 
   @override
@@ -26,8 +26,13 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _selectDestination(int index) {
-    if (index >= 0 && index <= 3) {
-      setState(() => _currentIndex = index);
+    if (index >= 0 && index <= 2) {
+      setState(() {
+        _currentIndex = index;
+        if (index == 1) {
+          _addVisitToken++;
+        }
+      });
     }
   }
 
@@ -53,11 +58,11 @@ class _AppShellState extends State<AppShell> {
             children: [
               HomeScreen(
                 weightService: _weightService,
-                onAddWeight: () => _selectDestination(2),
+                onAddWeight: () => _selectDestination(1),
               ),
-              HistoryScreen(weightService: _weightService),
               AddWeightScreen(
                 weightService: _weightService,
+                resetToken: _addVisitToken,
                 onCancel: () => _selectDestination(0),
               ),
               ProfileScreen(weightService: _weightService),

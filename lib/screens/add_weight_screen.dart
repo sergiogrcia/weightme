@@ -5,16 +5,19 @@ import '../theme/app_colors.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import 'history_screen.dart';
 
 class AddWeightScreen extends StatefulWidget {
   const AddWeightScreen({
     required this.weightService,
     required this.onCancel,
+    this.resetToken = 0,
     super.key,
   });
 
   final WeightService weightService;
   final VoidCallback onCancel;
+  final int resetToken;
 
   @override
   State<AddWeightScreen> createState() => _AddWeightScreenState();
@@ -25,6 +28,7 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
   late final TextEditingController _weightController;
   final _noteController = TextEditingController();
   DateTime _selectedDate = DateUtils.dateOnly(DateTime.now());
+  int _selectedSegment = 0;
 
   @override
   void initState() {
@@ -32,6 +36,14 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
     _weightController = TextEditingController(
       text: widget.weightService.currentDisplayWeight.toStringAsFixed(1),
     );
+  }
+
+  @override
+  void didUpdateWidget(covariant AddWeightScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.resetToken != oldWidget.resetToken && _selectedSegment != 0) {
+      setState(() => _selectedSegment = 0);
+    }
   }
 
   static const _months = [
@@ -115,60 +127,80 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
       bottom: false,
       child: Column(
         children: [
-          _Header(onBack: widget.onCancel),
+          _Header(
+            title: _selectedSegment == 0 ? 'Añadir peso' : 'Historial',
+            onBack: widget.onCancel,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.mobileMargin,
+              AppSpacing.sm,
+              AppSpacing.mobileMargin,
+              AppSpacing.xs,
+            ),
+            child: _SegmentedBar(
+              selectedIndex: _selectedSegment,
+              onChanged: (index) => setState(() => _selectedSegment = index),
+            ),
+          ),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.mobileMargin,
-                AppSpacing.sm,
-                AppSpacing.mobileMargin,
-                AppSpacing.lg,
-              ),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  children: [
-                    const Text(
-                      'Registra tu peso para seguir tu evolución.',
-                      style: AppTypography.bodySmall,
-                      textAlign: TextAlign.center,
+            child: _selectedSegment == 0
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.mobileMargin,
+                      AppSpacing.sm,
+                      AppSpacing.mobileMargin,
+                      AppSpacing.lg,
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    _WeightInput(
-                      controller: _weightController,
-                      unit: widget.weightService.profile.unit,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    _DateSelector(
-                      label: _dateLabel,
-                      nextEnabled: !_isToday,
-                      onPrevious: () => _changeDate(-1),
-                      onNext: () => _changeDate(1),
-                      onPickDate: _pickDate,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    _NotesInput(controller: _noteController),
-                    const SizedBox(height: AppSpacing.lg),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: _save,
-                        icon: const Icon(Icons.add_task),
-                        label: const Text('Guardar registro'),
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          textStyle: AppTypography.titleMedium,
-                        ),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        children: [
+                          const Text(
+                            'Registra tu peso para seguir tu evolución.',
+                            style: AppTypography.bodySmall,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          _WeightInput(
+                            controller: _weightController,
+                            unit: widget.weightService.profile.unit,
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          _DateSelector(
+                            label: _dateLabel,
+                            nextEnabled: !_isToday,
+                            onPrevious: () => _changeDate(-1),
+                            onNext: () => _changeDate(1),
+                            onPickDate: _pickDate,
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          _NotesInput(controller: _noteController),
+                          const SizedBox(height: AppSpacing.lg),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: _save,
+                              icon: const Icon(Icons.add_task),
+                              label: const Text('Guardar registro'),
+                              style: FilledButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                textStyle: AppTypography.titleMedium,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: widget.onCancel,
+                            child: Text('Cancelar', style: AppTypography.bodyLarge.copyWith(color: AppColors.textSecondary)),
+                          ),
+                        ],
                       ),
                     ),
-                    TextButton(
-                      onPressed: widget.onCancel,
-                      child: Text('Cancelar', style: AppTypography.bodyLarge.copyWith(color: AppColors.textSecondary)),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+                  )
+                : HistoryScreen(
+                    weightService: widget.weightService,
+                    embedded: true,
+                  ),
           ),
         ],
       ),
@@ -177,8 +209,9 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.onBack});
+  const _Header({required this.title, required this.onBack});
 
+  final String title;
   final VoidCallback onBack;
 
   @override
@@ -200,8 +233,85 @@ class _Header extends StatelessWidget {
               color: AppColors.textSecondary,
             ),
           ),
-          const Text('Añadir registro', style: AppTypography.titleMedium),
+          Text(title, style: AppTypography.titleMedium),
         ],
+      ),
+    );
+  }
+}
+
+class _SegmentedBar extends StatelessWidget {
+  const _SegmentedBar({
+    required this.selectedIndex,
+    required this.onChanged,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceHigh,
+        borderRadius: AppRadius.pill,
+        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: .35)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _SegmentButton(
+              label: 'Añadir peso',
+              selected: selectedIndex == 0,
+              onTap: () => onChanged(0),
+            ),
+          ),
+          Expanded(
+            child: _SegmentButton(
+              label: 'Historial',
+              selected: selectedIndex == 1,
+              onTap: () => onChanged(1),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SegmentButton extends StatelessWidget {
+  const _SegmentButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary : Colors.transparent,
+          borderRadius: AppRadius.pill,
+        ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: AppTypography.bodySmall.copyWith(
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? const Color(0xFF060060) : AppColors.textSecondary,
+          ),
+        ),
       ),
     );
   }

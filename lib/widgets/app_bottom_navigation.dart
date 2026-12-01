@@ -33,21 +33,15 @@ class AppBottomNavigation extends StatelessWidget {
               selected: currentIndex == 0,
               onPressed: () => onDestinationSelected(0),
             ),
-            _NavigationIcon(
-              icon: Icons.history_rounded,
-              label: 'Historial',
+            _AddNavigationIcon(
               selected: currentIndex == 1,
               onPressed: () => onDestinationSelected(1),
-            ),
-            _AddNavigationIcon(
-              selected: currentIndex == 2,
-              onPressed: () => onDestinationSelected(2),
             ),
             _NavigationIcon(
               icon: Icons.person_outline_rounded,
               label: 'Perfil',
-              selected: currentIndex == 3,
-              onPressed: () => onDestinationSelected(3),
+              selected: currentIndex == 2,
+              onPressed: () => onDestinationSelected(2),
             ),
           ],
         ),
