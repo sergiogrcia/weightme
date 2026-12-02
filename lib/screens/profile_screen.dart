@@ -11,10 +11,238 @@ class ProfileScreen extends StatelessWidget {
 
   final WeightService weightService;
 
+  // IMPORTAR DATOS
+
+  Future<void> _importData(BuildContext context) async {
+    final format = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.surfaceHigh,
+        title: Text('Importar datos', style: AppTypography.titleMedium),
+        content: const Text(
+          'Selecciona el formato del archivo que quieres importar.',
+          style: AppTypography.bodySmall,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'json'),
+            child: const Text('JSON'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'csv'),
+            child: const Text('CSV'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+        ],
+      ),
+    );
+
+    if (format == null || !context.mounted) return;
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.surfaceHigh,
+        title: Text('Sustituir registros', style: AppTypography.titleMedium),
+        content: const Text(
+          'Los registros actuales serán sustituidos por los del archivo seleccionado. Esta acción no se puede deshacer.',
+          style: AppTypography.bodySmall,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Continuar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true || !context.mounted) return;
+
+    try {
+      final success = format == 'json'
+          ? await weightService.importBackupFromFile()
+          : await weightService.importCsvFromFile();
+
+      if (!context.mounted) return;
+
+      _showMessage(
+        context,
+        success
+            ? 'Datos importados correctamente.'
+            : 'No se pudo importar el archivo o se canceló la operación.',
+        success: success,
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+
+      _showMessage(context, 'Error al importar los datos: $e', success: false);
+    }
+  }
+
+  // EXPORTAR DATOS
+
+  Future<void> _exportData(BuildContext context) async {
+    final format = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.surfaceHigh,
+        title: Text('Exportar datos', style: AppTypography.titleMedium),
+        content: const Text(
+          'Selecciona el formato en el que quieres guardar tus registros.',
+          style: AppTypography.bodySmall,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'json'),
+            child: const Text('JSON'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'csv'),
+            child: const Text('CSV'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+        ],
+      ),
+    );
+
+    if (format == null || !context.mounted) return;
+
+    try {
+      final filePath = format == 'json'
+          ? await weightService.exportBackupFile()
+          : await weightService.exportCsvFile();
+
+      if (!context.mounted) return;
+
+      if (filePath != null) {
+        _showMessage(
+          context,
+          'Archivo exportado correctamente.',
+          success: true,
+        );
+      }
+    } catch (e) {
+      if (!context.mounted) return;
+
+      _showMessage(context, 'Error al exportar los datos: $e', success: false);
+    }
+  }
+
+  // RESTABLECER DATOS
+
+  Future<void> _resetData(BuildContext context) async {
+    final firstConfirmation = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.surfaceHigh,
+        title: Text('Restablecer datos', style: AppTypography.titleMedium),
+        content: const Text(
+          'Se eliminarán todos tus registros de peso y notas. Esta acción no se puede deshacer.',
+          style: AppTypography.bodySmall,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            child: const Text('Continuar'),
+          ),
+        ],
+      ),
+    );
+
+    if (firstConfirmation != true || !context.mounted) return;
+
+    final secondConfirmation = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.surfaceHigh,
+        title: Text(
+          '¿Estás completamente seguro?',
+          style: AppTypography.titleMedium,
+        ),
+        content: const Text(
+          'Todos los registros desaparecerán permanentemente. Te recomendamos exportar una copia de seguridad antes de continuar.',
+          style: AppTypography.bodySmall,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            child: const Text('Eliminar todo'),
+          ),
+        ],
+      ),
+    );
+
+    if (secondConfirmation != true || !context.mounted) return;
+
+    try {
+      await weightService.resetAllData();
+
+      if (!context.mounted) return;
+
+      _showMessage(
+        context,
+        'Todos los registros han sido eliminados.',
+        success: true,
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+
+      _showMessage(
+        context,
+        'No se pudieron restablecer los datos: $e',
+        success: false,
+      );
+    }
+  }
+
+  // MENSAJES
+
+  void _showMessage(
+    BuildContext context,
+    String message, {
+    required bool success,
+  }) {
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              Icon(
+                success ? Icons.check_circle : Icons.error_outline,
+                color: success ? AppColors.secondary : AppColors.error,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(child: Text(message)),
+            ],
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final profile = weightService.profile;
-
     return SafeArea(
       bottom: false,
       child: SingleChildScrollView(
@@ -25,19 +253,15 @@ class ProfileScreen extends StatelessWidget {
           AppSpacing.lg,
         ),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _ProfileHeader(weightService: weightService),
-            const SizedBox(height: AppSpacing.lg),
-            _WeightGoalsCard(weightService: weightService),
+            const _RemindersCard(),
             const SizedBox(height: AppSpacing.md),
-            _AppSettingsCard(
-              dailyReminders: profile.dailyReminders,
-              onRemindersChanged: (val) {
-                weightService.updateProfile(profile.copyWith(dailyReminders: val));
-              },
+            _DataManagementCard(
+              onImport: () => _importData(context),
+              onExport: () => _exportData(context),
+              onReset: () => _resetData(context),
             ),
-            const SizedBox(height: AppSpacing.md),
-            _BackupCard(weightService: weightService),
           ],
         ),
       ),
@@ -45,485 +269,68 @@ class ProfileScreen extends StatelessWidget {
   }
 }
 
-class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader({required this.weightService});
+// RECORDATORIOS
 
-  final WeightService weightService;
-
-  void _editName(BuildContext context) {
-    final controller = TextEditingController(text: weightService.profile.name);
-
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          backgroundColor: AppColors.surfaceHigh,
-          title: Text('Editar nombre', style: AppTypography.titleMedium),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(
-              hintText: 'Tu nombre',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final name = controller.text.trim();
-                if (name.isNotEmpty) {
-                  weightService.updateProfile(
-                    weightService.profile.copyWith(name: name),
-                  );
-                }
-                Navigator.pop(context);
-              },
-              child: const Text('Guardar'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  String _getInitials(String name) {
-    if (name == 'Anónimo' || name.isEmpty) return '';
-    final parts = name.trim().split(' ');
-    if (parts.length >= 2) {
-      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-    }
-    return parts[0][0].toUpperCase();
-  }
+class _RemindersCard extends StatelessWidget {
+  const _RemindersCard();
 
   @override
   Widget build(BuildContext context) {
-    final name = weightService.profile.name;
-    final initials = _getInitials(name);
-
-    return Column(
-      children: [
-        Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(
-              width: 128,
-              height: 128,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.surfaceHigh,
-                border: Border.all(color: AppColors.surfaceHighest, width: 2),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.primaryContainer.withValues(alpha: .25),
-                    blurRadius: 24,
-                    spreadRadius: 2,
-                  ),
-                ],
-              ),
-              child: Center(
-                child: initials.isNotEmpty
-                    ? Text(
-                        initials,
-                        style: AppTypography.displayLarge.copyWith(
-                          fontSize: 44,
-                          color: AppColors.primary,
-                        ),
-                      )
-                    : const Icon(
-                        Icons.person_rounded,
-                        size: 56,
-                        color: AppColors.primary,
-                      ),
-              ),
-            ),
-            Positioned(
-              right: 4,
-              bottom: 4,
-              child: Material(
-                color: AppColors.surfaceHighest,
-                shape: const CircleBorder(),
-                elevation: 4,
-                child: IconButton(
-                  onPressed: () => _editName(context),
-                  icon: const Icon(Icons.edit, size: 16, color: AppColors.primary),
-                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                  padding: EdgeInsets.zero,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
-        GestureDetector(
-          onTap: () => _editName(context),
-          child: Text(name, style: AppTypography.headlineLarge),
-        ),
-      ],
-    );
-  }
-}
-
-class _WeightGoalsCard extends StatelessWidget {
-  const _WeightGoalsCard({required this.weightService});
-
-  final WeightService weightService;
-
-  void _editTargetWeight(BuildContext context) {
-    final controller = TextEditingController(
-      text: weightService.profile.targetWeight > 0
-          ? weightService.profile.targetWeight.toStringAsFixed(1)
-          : '',
-    );
-
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          backgroundColor: AppColors.surfaceHigh,
-          title: Text('Editar Peso Meta', style: AppTypography.titleMedium),
-          content: TextField(
-            controller: controller,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            autofocus: true,
-            decoration: const InputDecoration(
-              hintText: '0.0',
-              suffixText: 'kg',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final val = double.tryParse(controller.text.replaceAll(',', '.'));
-                if (val != null && val > 0) {
-                  weightService.updateProfile(
-                    weightService.profile.copyWith(targetWeight: val),
-                  );
-                }
-                Navigator.pop(context);
-              },
-              child: const Text('Guardar'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _editStartingWeight(BuildContext context) {
-    final controller = TextEditingController(
-      text: weightService.profile.startingWeight > 0
-          ? weightService.profile.startingWeight.toStringAsFixed(1)
-          : '',
-    );
-
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          backgroundColor: AppColors.surfaceHigh,
-          title: Text('Editar Peso Inicial', style: AppTypography.titleMedium),
-          content: TextField(
-            controller: controller,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            autofocus: true,
-            decoration: const InputDecoration(
-              hintText: '0.0',
-              suffixText: 'kg',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final val = double.tryParse(controller.text.replaceAll(',', '.'));
-                if (val != null && val > 0) {
-                  weightService.updateProfile(
-                    weightService.profile.copyWith(startingWeight: val),
-                  );
-                }
-                Navigator.pop(context);
-              },
-              child: const Text('Guardar'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final profile = weightService.profile;
-    final totalLost = weightService.totalLost;
-    final remaining = weightService.remainingKg;
-    final progress = weightService.progressPercentage;
-    final percentInt = (progress * 100).toInt();
-
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: AppColors.surfaceLow,
         borderRadius: AppRadius.card,
-        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: .2)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.flag_outlined, color: AppColors.primary),
-              SizedBox(width: AppSpacing.xs),
-              Text('Objetivos de peso', style: AppTypography.titleMedium),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final isSmall = constraints.maxWidth < 400;
-              final child1 = _GoalBox(
-                label: 'PESO INICIAL',
-                value: profile.startingWeight > 0
-                    ? profile.startingWeight.toStringAsFixed(1)
-                    : '—',
-                unit: 'kg',
-                isHighlighted: false,
-                onEdit: () => _editStartingWeight(context),
-              );
-              final child2 = _GoalBox(
-                label: 'PESO META',
-                value: profile.targetWeight > 0
-                    ? profile.targetWeight.toStringAsFixed(1)
-                    : '—',
-                unit: 'kg',
-                isHighlighted: true,
-                onEdit: () => _editTargetWeight(context),
-              );
-
-              if (isSmall) {
-                return Column(
-                  children: [
-                    child1,
-                    const SizedBox(height: AppSpacing.sm),
-                    child2,
-                  ],
-                );
-              }
-
-              return Row(
-                children: [
-                  Expanded(child: child1),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(child: child2),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Progreso total', style: AppTypography.bodySmall),
-              Text(
-                '-${totalLost.toStringAsFixed(1)} kg',
-                style: AppTypography.titleMedium.copyWith(color: AppColors.secondary),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          ClipRRect(
-            borderRadius: AppRadius.pill,
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 12,
-              backgroundColor: AppColors.surfaceHighest,
-              color: AppColors.secondary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('$percentInt% completado', style: AppTypography.labelCaps),
-              Text('${remaining.toStringAsFixed(1)} kg restantes', style: AppTypography.labelCaps),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GoalBox extends StatelessWidget {
-  const _GoalBox({
-    required this.label,
-    required this.value,
-    required this.unit,
-    required this.isHighlighted,
-    this.onEdit,
-  });
-
-  final String label;
-  final String value;
-  final String unit;
-  final bool isHighlighted;
-  final VoidCallback? onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.all(AppRadius.large),
         border: Border.all(
-          color: isHighlighted
-              ? AppColors.primary.withValues(alpha: .4)
-              : AppColors.outlineVariant.withValues(alpha: .3),
+          color: AppColors.outlineVariant.withValues(alpha: .2),
         ),
-        boxShadow: isHighlighted
-            ? [
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: .15),
-                  blurRadius: 16,
-                ),
-              ]
-            : null,
-      ),
-      child: Stack(
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: AppTypography.labelCaps.copyWith(
-                  color: isHighlighted ? AppColors.primary : AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(value, style: AppTypography.headlineLarge),
-                  const SizedBox(width: AppSpacing.xxs),
-                  Text(
-                    unit,
-                    style: AppTypography.bodySmall.copyWith(
-                      color: isHighlighted ? AppColors.primary : AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          if (onEdit != null)
-            Positioned(
-              top: 0,
-              right: 0,
-              child: GestureDetector(
-                onTap: onEdit,
-                child: const Icon(Icons.edit, size: 16, color: AppColors.primary),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AppSettingsCard extends StatelessWidget {
-  const _AppSettingsCard({
-    required this.dailyReminders,
-    required this.onRemindersChanged,
-  });
-
-  final bool dailyReminders;
-  final ValueChanged<bool> onRemindersChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceLow,
-        borderRadius: AppRadius.card,
-        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: .2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
-              Icon(Icons.tune_outlined, color: AppColors.primary),
+              Icon(Icons.notifications_none_rounded, color: AppColors.primary),
               SizedBox(width: AppSpacing.xs),
-              Text('Ajustes de la App', style: AppTypography.titleMedium),
+              Text('Recordatorios', style: AppTypography.titleMedium),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Recordatorios diarios', style: AppTypography.bodyLarge),
+                    Text(
+                      'Recordatorios diarios',
+                      style: AppTypography.bodyLarge,
+                    ),
                     SizedBox(height: AppSpacing.xxs),
                     Text(
-                      'Notificación diaria para registrar peso',
+                      'Recibe un aviso para registrar tu peso.',
                       style: AppTypography.bodySmall,
                     ),
                   ],
                 ),
               ),
-              Switch(
-                value: dailyReminders,
-                onChanged: onRemindersChanged,
-                activeThumbColor: AppColors.primaryContainer,
-                activeTrackColor: AppColors.primary.withValues(alpha: .3),
-              ),
-            ],
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
-            child: Divider(color: AppColors.outlineVariant),
-          ),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Sesión cerrada')),
-                );
-              },
-              icon: const Icon(Icons.logout, color: AppColors.error),
-              label: Text(
-                'Cerrar sesión',
-                style: AppTypography.bodySmall.copyWith(color: AppColors.error),
-              ),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                side: const BorderSide(color: AppColors.error),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.all(AppRadius.medium),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceHighest,
+                  borderRadius: AppRadius.pill,
+                ),
+                child: Text(
+                  'Próximamente',
+                  style: AppTypography.labelCaps.copyWith(
+                    color: AppColors.primary,
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
         ],
       ),
@@ -531,61 +338,18 @@ class _AppSettingsCard extends StatelessWidget {
   }
 }
 
-class _BackupCard extends StatelessWidget {
-  const _BackupCard({required this.weightService});
+// GESTIÓN DE DATOS
 
-  final WeightService weightService;
+class _DataManagementCard extends StatelessWidget {
+  const _DataManagementCard({
+    required this.onImport,
+    required this.onExport,
+    required this.onReset,
+  });
 
-  Future<void> _importBackup(BuildContext context) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surfaceHigh,
-        title: Text('Restaurar copia de seguridad', style: AppTypography.titleMedium),
-        content: const Text(
-          'Esta acción reemplazará los datos actuales por los del archivo JSON seleccionado. ¿Deseas continuar?',
-          style: AppTypography.bodySmall,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-            child: const Text('Restaurar'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm != true) return;
-
-    final success = await weightService.importBackupFromFile();
-
-    if (!context.mounted) return;
-
-    if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Row(
-            children: [
-              Icon(Icons.check_circle, color: AppColors.secondary),
-              SizedBox(width: AppSpacing.xs),
-              Text('¡Copia de seguridad restaurada con éxito!'),
-            ],
-          ),
-        ),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No se pudo importar el archivo JSON o la operación fue cancelada.'),
-        ),
-      );
-    }
-  }
+  final VoidCallback onImport;
+  final VoidCallback onExport;
+  final VoidCallback onReset;
 
   @override
   Widget build(BuildContext context) {
@@ -594,83 +358,110 @@ class _BackupCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceLow,
         borderRadius: AppRadius.card,
-        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: .2)),
+        border: Border.all(
+          color: AppColors.outlineVariant.withValues(alpha: .2),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
-              Icon(Icons.cloud_sync_outlined, color: AppColors.primary),
+              Icon(Icons.storage_rounded, color: AppColors.primary),
               SizedBox(width: AppSpacing.xs),
-              Text('Copia de seguridad', style: AppTypography.titleMedium),
+              Text('Gestión de datos', style: AppTypography.titleMedium),
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
           const Text(
-            'Exporta tus datos a JSON para guardarlos fuera de la app o impórtalos al cambiar de móvil.',
+            'Importa, exporta o elimina tus registros.',
             style: AppTypography.bodySmall,
           ),
           const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    try {
-                      final filePath = await weightService.exportBackupFile();
-                      if (context.mounted && filePath != null) {
-                        ScaffoldMessenger.of(context).clearSnackBars();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Row(
-                              children: [
-                                const Icon(Icons.check_circle, color: AppColors.secondary),
-                                const SizedBox(width: AppSpacing.xs),
-                                Expanded(
-                                  child: Text('¡Copia guardada con éxito en:\n$filePath'),
-                                ),
-                              ],
-                            ),
-                            duration: const Duration(seconds: 5),
-                          ),
-                        );
-                      }
-                    } catch (e) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Error al exportar copia de seguridad: $e')),
-                        );
-                      }
-                    }
-                  },
-                  icon: const Icon(Icons.download_outlined, size: 18),
-                  label: const Text('Exportar JSON'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.all(AppRadius.medium),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () => _importBackup(context),
-                  icon: const Icon(Icons.download_for_offline_outlined, size: 18),
-                  label: const Text('Importar JSON'),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.all(AppRadius.medium),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+          _DataAction(
+            icon: Icons.file_upload_outlined,
+            title: 'Importar datos',
+            description: 'JSON o CSV',
+            onTap: onImport,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _DataAction(
+            icon: Icons.file_download_outlined,
+            title: 'Exportar datos',
+            description: 'Guardar una copia en JSON o CSV',
+            onTap: onExport,
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Divider(color: AppColors.outlineVariant),
+          ),
+          _DataAction(
+            icon: Icons.delete_outline_rounded,
+            title: 'Restablecer datos',
+            description: 'Eliminar todos los registros',
+            onTap: onReset,
+            isDestructive: true,
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ACCIÓN INDIVIDUAL
+
+class _DataAction extends StatelessWidget {
+  const _DataAction({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.onTap,
+    this.isDestructive = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+  final VoidCallback onTap;
+  final bool isDestructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isDestructive ? AppColors.error : AppColors.primary;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.all(AppRadius.medium),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            vertical: AppSpacing.sm,
+            horizontal: AppSpacing.xs,
+          ),
+          child: Row(
+            children: [
+              Icon(icon, color: color, size: 22),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: AppTypography.bodyLarge.copyWith(
+                        color: isDestructive ? color : null,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(description, style: AppTypography.bodySmall),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: AppColors.textSecondary),
+            ],
+          ),
+        ),
       ),
     );
   }

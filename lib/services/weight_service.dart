@@ -19,64 +19,58 @@ class WeightService extends ChangeNotifier {
   final DatabaseService _db = DatabaseService();
 
   List<WeightEntry> _entries = [];
-  UserProfile _profile = const UserProfile();
   bool _isInitialized = false;
 
   bool get isInitialized => _isInitialized;
+
   List<WeightEntry> get entries => List.unmodifiable(_entries);
-  UserProfile get profile => _profile;
+
+  // INICIALIZACIÓN
 
   Future<void> init() async {
-    final results = await Future.wait([
-    _db.getProfile(),
-    _db.getEntries(),
-  ]);
+    final dbEntries = await _db.getEntries();
 
-  final dbProfile = results[0] as UserProfile?;
-  final dbEntries = results[1] as List<WeightEntry>;
-
-    if (dbProfile != null || dbEntries.isNotEmpty) {
-      _profile = dbProfile ?? const UserProfile();
+    if (dbEntries.isNotEmpty) {
       _entries = dbEntries;
     } else {
-      // Intentar migrar desde SharedPreferences legados si existen
       final prefs = await SharedPreferences.getInstance();
-      final profileJsonStr = prefs.getString(_legacyProfileKey);
-      final entriesJsonStr = prefs.getString(_legacyEntriesKey);
+      final entriesJson = prefs.getString(_legacyEntriesKey);
 
-      if (profileJsonStr != null || entriesJsonStr != null) {
-        if (profileJsonStr != null) {
-          try {
-            _profile = UserProfile.fromJson(jsonDecode(profileJsonStr) as Map<String, dynamic>);
-          } catch (_) {}
+      if (entriesJson != null) {
+        try {
+          final decoded = jsonDecode(entriesJson);
+
+          if (decoded is List) {
+            final migratedEntries = decoded.map((item) {
+              if (item is! Map<String, dynamic>) {
+                throw const FormatException('Registro no válido');
+              }
+
+              return WeightEntry.fromJson(item);
+            }).toList();
+
+            _validateEntries(migratedEntries);
+
+            await _db.insertEntries(migratedEntries);
+            _entries = migratedEntries;
+
+            await prefs.remove(_legacyEntriesKey);
+          }
+        } catch (_) {
+          // Se conservan los datos antiguos si la migración falla.
         }
-        if (entriesJsonStr != null) {
-          try {
-            final List<dynamic> jsonList = jsonDecode(entriesJsonStr) as List<dynamic>;
-            _entries = jsonList
-                .map((e) => WeightEntry.fromJson(e as Map<String, dynamic>))
-                .toList();
-          } catch (_) {}
-        }
-      } else {
-        // Primera ejecución: perfil y lista vacíos
-        _profile = const UserProfile();
-        _entries = [];
       }
 
-      // Guardar en la nueva base de datos SQLite
-      await _db.saveProfile(_profile);
-      await _db.insertEntries(_entries);
-
-      // Limpiar SharedPreferences antiguos
       await prefs.remove(_legacyProfileKey);
-      await prefs.remove(_legacyEntriesKey);
     }
 
     _sortEntriesAndCalculateDeltas();
+
     _isInitialized = true;
     notifyListeners();
   }
+
+  // REGISTROS
 
   Future<void> addEntry({
     required double weightKg,
@@ -84,29 +78,35 @@ class WeightService extends ChangeNotifier {
     String? note,
   }) async {
     final newEntry = WeightEntry(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
       date: date,
       weightKg: weightKg,
       note: note,
     );
 
+    await _db.insertEntry(newEntry);
+
     _entries.add(newEntry);
     _sortEntriesAndCalculateDeltas();
-    await _db.insertEntry(newEntry);
+
     notifyListeners();
   }
 
   Future<void> deleteEntry(String id) async {
+    await _db.deleteEntry(id);
+
     _entries.removeWhere((entry) => entry.id == id);
     _sortEntriesAndCalculateDeltas();
-    await _db.deleteEntry(id);
+
     notifyListeners();
   }
 
   Future<void> restoreEntry(WeightEntry entry) async {
+    await _db.insertEntry(entry);
+
     _entries.add(entry);
     _sortEntriesAndCalculateDeltas();
-    await _db.insertEntry(entry);
+
     notifyListeners();
   }
 
@@ -117,37 +117,90 @@ class WeightService extends ChangeNotifier {
     String? note,
   }) async {
     final index = _entries.indexWhere((entry) => entry.id == id);
-    if (index != -1) {
-      final updated = _entries[index].copyWith(
-        weightKg: weightKg,
-        date: date ?? _entries[index].date,
-        note: note,
-      );
-      _entries[index] = updated;
-      _sortEntriesAndCalculateDeltas();
-      await _db.updateEntry(updated);
-      notifyListeners();
-    }
-  }
 
-  Future<void> updateProfile(UserProfile newProfile) async {
-    _profile = newProfile;
-    await _db.saveProfile(_profile);
+    if (index == -1) return;
+
+    final updated = _entries[index].copyWith(
+      weightKg: weightKg,
+      date: date ?? _entries[index].date,
+      note: note,
+    );
+
+    await _db.updateEntry(updated);
+
+    _entries[index] = updated;
+    _sortEntriesAndCalculateDeltas();
+
     notifyListeners();
   }
 
-  // --- EXPORTAR E IMPORTAR COPIA DE SEGURIDAD (JSON) ---
+  // CÁLCULOS
+
+  double get currentWeight {
+    if (_entries.isEmpty) return 0.0;
+    return _entries.first.weightKg;
+  }
+
+  double get weeklyChange {
+    if (_entries.length < 2) return 0.0;
+
+    final now = DateTime.now();
+    final weekAgo = now.subtract(const Duration(days: 7));
+
+    WeightEntry? oldestInWeek;
+
+    for (final entry in _entries.reversed) {
+      if (!entry.date.isBefore(weekAgo)) {
+        oldestInWeek = entry;
+        break;
+      }
+    }
+
+    if (oldestInWeek == null) return 0.0;
+
+    return currentWeight - oldestInWeek.weightKg;
+  }
+
+  List<MonthEntries> get historyByMonth {
+    final Map<String, List<WeightEntry>> grouped = {};
+
+    const months = [
+      'Enero',
+      'Febrero',
+      'Marzo',
+      'Abril',
+      'Mayo',
+      'Junio',
+      'Julio',
+      'Agosto',
+      'Septiembre',
+      'Octubre',
+      'Noviembre',
+      'Diciembre',
+    ];
+
+    for (final entry in _entries) {
+      final monthName = '${months[entry.date.month - 1]} ${entry.date.year}';
+
+      grouped.putIfAbsent(monthName, () => []).add(entry);
+    }
+
+    return grouped.entries
+        .map((item) => MonthEntries(month: item.key, entries: item.value))
+        .toList();
+  }
+
+  // EXPORTAR JSON
 
   Future<String?> exportBackupFile() async {
     final backupMap = {
-      'version': 1,
+      'version': 2,
       'exportedAt': DateTime.now().toIso8601String(),
-      'profile': _profile.toJson(),
-      'entries': _entries.map((e) => e.toJson()).toList(),
+      'entries': _entries.map((entry) => entry.toJson()).toList(),
     };
 
-    final jsonString = const JsonEncoder.withIndent('  ').convert(backupMap);
-    final bytes = Uint8List.fromList(utf8.encode(jsonString));
+    final content = const JsonEncoder.withIndent('  ').convert(backupMap);
+    final bytes = Uint8List.fromList(utf8.encode(content));
 
     final result = await FilePickerPlatform.instance.saveFile(
       dialogTitle: 'Guardar copia de seguridad',
@@ -159,42 +212,42 @@ class WeightService extends ChangeNotifier {
     return result?.toString();
   }
 
+  // IMPORTAR JSON
+
   Future<bool> importBackupFromFile() async {
     final files = await FilePickerPlatform.instance.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['json'],
     );
 
-    if (files.isEmpty) {
-      return false; // El usuario canceló la selección
-    }
+    if (files.isEmpty) return false;
 
     final file = files.first;
-    String content = '';
 
-    if (file.path != null && file.path!.isNotEmpty) {
-      content = await File(file.path!).readAsString();
-    }
-
-    if (content.isEmpty) return false;
+    if (file.path == null || file.path!.isEmpty) return false;
 
     try {
-      final dynamic decoded = jsonDecode(content);
+      final content = await File(file.path!).readAsString();
+      final decoded = jsonDecode(content);
+
       if (decoded is! Map<String, dynamic>) return false;
 
-      final profileJson = decoded['profile'] as Map<String, dynamic>?;
-      final entriesJson = decoded['entries'] as List<dynamic>?;
+      final entriesJson = decoded['entries'];
 
-      if (profileJson == null || entriesJson == null) return false;
+      if (entriesJson is! List) return false;
 
-      final importedProfile = UserProfile.fromJson(profileJson);
-      final importedEntries = entriesJson
-          .map((e) => WeightEntry.fromJson(e as Map<String, dynamic>))
-          .toList();
+      final importedEntries = entriesJson.map((item) {
+        if (item is! Map<String, dynamic>) {
+          throw const FormatException('Registro no válido');
+        }
 
-      await _db.replaceAllData(importedProfile, importedEntries);
+        return WeightEntry.fromJson(item);
+      }).toList();
 
-      _profile = importedProfile;
+      _validateEntries(importedEntries);
+
+      await _db.replaceAllEntries(importedEntries);
+
       _entries = importedEntries;
       _sortEntriesAndCalculateDeltas();
 
@@ -205,64 +258,198 @@ class WeightService extends ChangeNotifier {
     }
   }
 
-  // --- MÉTODOS Y PROPIEDADES DE CÁLCULO (SIEMPRE EN KG) ---
+  // EXPORTAR CSV
 
-  double get currentWeight {
-    if (_entries.isEmpty) return _profile.startingWeight;
-    return _entries.first.weightKg;
-  }
-
-  double get totalLost {
-    final lost = _profile.startingWeight - currentWeight;
-    return lost < 0 ? 0.0 : lost;
-  }
-
-  double get weeklyChange {
-    if (_entries.length < 2) return 0.0;
-    final now = DateTime.now();
-    final weekAgo = now.subtract(const Duration(days: 7));
-
-    WeightEntry? oldestInWeek;
-    for (final entry in _entries.reversed) {
-      if (entry.date.isAfter(weekAgo) || entry.date.isAtSameMomentAs(weekAgo)) {
-        oldestInWeek = entry;
-        break;
-      }
-    }
-
-    if (oldestInWeek == null) return 0.0;
-    return currentWeight - oldestInWeek.weightKg;
-  }
-
-  double get progressPercentage {
-    final totalToLose = _profile.startingWeight - _profile.targetWeight;
-    if (totalToLose <= 0) return 1.0;
-    final currentLost = _profile.startingWeight - currentWeight;
-    final progress = currentLost / totalToLose;
-    return progress.clamp(0.0, 1.0);
-  }
-
-  double get remainingKg {
-    final remaining = currentWeight - _profile.targetWeight;
-    return remaining < 0 ? 0.0 : remaining;
-  }
-
-  List<MonthEntries> get historyByMonth {
-    final Map<String, List<WeightEntry>> grouped = {};
-
-    const months = [
-      'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+  Future<String?> exportCsvFile() async {
+    final rows = <List<String>>[
+      ['date', 'weightKg', 'note'],
     ];
 
     for (final entry in _entries) {
-      final monthName = '${months[entry.date.month - 1]} ${entry.date.year}';
-      grouped.putIfAbsent(monthName, () => []).add(entry);
+      rows.add([
+        entry.date.toIso8601String(),
+        entry.weightKg.toString(),
+        entry.note ?? '',
+      ]);
     }
 
-    return grouped.entries
-        .map((e) => MonthEntries(month: e.key, entries: e.value))
-        .toList();
+    final content = rows.map(_encodeCsvRow).join('\r\n');
+    final bytes = Uint8List.fromList(utf8.encode(content));
+
+    final result = await FilePickerPlatform.instance.saveFile(
+      dialogTitle: 'Exportar registros CSV',
+      fileName: 'weightme_records.csv',
+      mimeType: 'text/csv',
+      bytes: bytes,
+    );
+
+    return result?.toString();
+  }
+
+  // IMPORTAR CSV
+
+  Future<bool> importCsvFromFile() async {
+    final files = await FilePickerPlatform.instance.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['csv'],
+    );
+
+    if (files.isEmpty) return false;
+
+    final file = files.first;
+
+    if (file.path == null || file.path!.isEmpty) return false;
+
+    try {
+      final content = await File(file.path!).readAsString();
+      final rows = _parseCsv(content);
+
+      if (rows.isEmpty) return false;
+
+      final headers = rows.first
+          .map((header) => header.trim().toLowerCase())
+          .toList();
+
+      final dateIndex = headers.indexOf('date');
+      final weightIndex = headers.indexOf('weightkg');
+      final noteIndex = headers.indexOf('note');
+
+      if (dateIndex == -1 || weightIndex == -1) return false;
+
+      final importedEntries = <WeightEntry>[];
+
+      for (var i = 1; i < rows.length; i++) {
+        final row = rows[i];
+
+        if (row.length != headers.length) {
+          throw const FormatException('Fila CSV no válida');
+        }
+
+        final date = DateTime.parse(row[dateIndex]);
+        final weight = double.parse(row[weightIndex]);
+
+        importedEntries.add(
+          WeightEntry(
+            id: '${DateTime.now().microsecondsSinceEpoch}_$i',
+            date: date,
+            weightKg: weight,
+            note: noteIndex == -1 || row[noteIndex].isEmpty
+                ? null
+                : row[noteIndex],
+          ),
+        );
+      }
+
+      _validateEntries(importedEntries);
+
+      await _db.replaceAllEntries(importedEntries);
+
+      _entries = importedEntries;
+      _sortEntriesAndCalculateDeltas();
+
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // RESTABLECER DATOS
+
+  Future<void> resetAllData() async {
+    await _db.clearAllEntries();
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_legacyEntriesKey);
+    await prefs.remove(_legacyProfileKey);
+
+    _entries = [];
+
+    notifyListeners();
+  }
+
+  // UTILIDADES PRIVADAS
+
+  void _validateEntries(List<WeightEntry> entries) {
+    final ids = <String>{};
+
+    for (final entry in entries) {
+      if (entry.id.isEmpty ||
+          !entry.weightKg.isFinite ||
+          entry.weightKg <= 0 ||
+          !ids.add(entry.id)) {
+        throw const FormatException('Los registros no son válidos');
+      }
+    }
+  }
+
+  String _encodeCsvRow(List<String> values) {
+    return values
+        .map((value) {
+          final escaped = value.replaceAll('"', '""');
+
+          if (value.contains(',') ||
+              value.contains('"') ||
+              value.contains('\n') ||
+              value.contains('\r')) {
+            return '"$escaped"';
+          }
+
+          return escaped;
+        })
+        .join(',');
+  }
+
+  List<List<String>> _parseCsv(String content) {
+    final rows = <List<String>>[];
+    var row = <String>[];
+    var field = StringBuffer();
+    var insideQuotes = false;
+
+    for (var i = 0; i < content.length; i++) {
+      final char = content[i];
+
+      if (char == '"') {
+        if (insideQuotes && i + 1 < content.length && content[i + 1] == '"') {
+          field.write('"');
+          i++;
+        } else {
+          insideQuotes = !insideQuotes;
+        }
+      } else if (char == ',' && !insideQuotes) {
+        row.add(field.toString());
+        field = StringBuffer();
+      } else if ((char == '\n' || char == '\r') && !insideQuotes) {
+        if (char == '\r' && i + 1 < content.length && content[i + 1] == '\n') {
+          i++;
+        }
+
+        row.add(field.toString());
+
+        if (row.any((value) => value.isNotEmpty)) {
+          rows.add(row);
+        }
+
+        row = [];
+        field = StringBuffer();
+      } else {
+        field.write(char);
+      }
+    }
+
+    if (insideQuotes) {
+      throw const FormatException('CSV con comillas sin cerrar');
+    }
+
+    if (field.isNotEmpty || row.isNotEmpty) {
+      row.add(field.toString());
+
+      if (row.any((value) => value.isNotEmpty)) {
+        rows.add(row);
+      }
+    }
+
+    return rows;
   }
 
   void _sortEntriesAndCalculateDeltas() {
@@ -274,10 +461,11 @@ class WeightService extends ChangeNotifier {
       } else {
         final previousWeight = _entries[i + 1].weightKg;
         final delta = _entries[i].weightKg - previousWeight;
-        _entries[i] = _entries[i].copyWith(delta: double.parse(delta.toStringAsFixed(1)));
+
+        _entries[i] = _entries[i].copyWith(
+          delta: double.parse(delta.toStringAsFixed(1)),
+        );
       }
     }
   }
-
-
 }

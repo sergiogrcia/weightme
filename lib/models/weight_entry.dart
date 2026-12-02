@@ -17,35 +17,54 @@ class WeightEntry {
 
   String get dateFormatted {
     final now = DateTime.now();
-    if (date.year == now.year && date.month == now.month && date.day == now.day) {
+
+    if (date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day) {
       return 'Hoy';
     }
+
     final yesterday = now.subtract(const Duration(days: 1));
-    if (date.year == yesterday.year && date.month == yesterday.month && date.day == yesterday.day) {
+
+    if (date.year == yesterday.year &&
+        date.month == yesterday.month &&
+        date.day == yesterday.day) {
       return 'Ayer';
     }
+
     const months = [
-      'ene', 'feb', 'mar', 'abr', 'may', 'jun',
-      'jul', 'ago', 'sep', 'oct', 'nov', 'dic'
+      'ene',
+      'feb',
+      'mar',
+      'abr',
+      'may',
+      'jun',
+      'jul',
+      'ago',
+      'sep',
+      'oct',
+      'nov',
+      'dic',
     ];
+
     return '${date.day} ${months[date.month - 1]}';
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'date': date.toIso8601String(),
-        'weightKg': weightKg,
-        'note': note,
-        'delta': delta,
-      };
+    'id': id,
+    'date': date.toIso8601String(),
+    'weightKg': weightKg,
+    'note': note,
+    'delta': delta,
+  };
 
   factory WeightEntry.fromJson(Map<String, dynamic> json) => WeightEntry(
-        id: json['id'] as String,
-        date: DateTime.parse(json['date'] as String),
-        weightKg: (json['weightKg'] as num).toDouble(),
-        note: json['note'] as String?,
-        delta: (json['delta'] as num?)?.toDouble() ?? 0.0,
-      );
+    id: json['id'] as String,
+    date: DateTime.parse(json['date'] as String),
+    weightKg: (json['weightKg'] as num).toDouble(),
+    note: json['note'] as String?,
+    delta: (json['delta'] as num?)?.toDouble() ?? 0.0,
+  );
 
   WeightEntry copyWith({
     String? id,
@@ -69,46 +88,4 @@ class MonthEntries {
 
   final String month;
   final List<WeightEntry> entries;
-}
-
-class UserProfile {
-  const UserProfile({
-    this.name = 'Anónimo',
-    this.startingWeight = 0.0,
-    this.targetWeight = 0.0,
-    this.dailyReminders = true,
-  });
-
-  final String name;
-  final double startingWeight;
-  final double targetWeight;
-  final bool dailyReminders;
-
-  Map<String, dynamic> toJson() => {
-        'name': name,
-        'startingWeight': startingWeight,
-        'targetWeight': targetWeight,
-        'dailyReminders': dailyReminders,
-      };
-
-  factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
-        name: json['name'] as String? ?? 'Anónimo',
-        startingWeight: (json['startingWeight'] as num?)?.toDouble() ?? 0.0,
-        targetWeight: (json['targetWeight'] as num?)?.toDouble() ?? 0.0,
-        dailyReminders: json['dailyReminders'] as bool? ?? true,
-      );
-
-  UserProfile copyWith({
-    String? name,
-    double? startingWeight,
-    double? targetWeight,
-    bool? dailyReminders,
-  }) {
-    return UserProfile(
-      name: name ?? this.name,
-      startingWeight: startingWeight ?? this.startingWeight,
-      targetWeight: targetWeight ?? this.targetWeight,
-      dailyReminders: dailyReminders ?? this.dailyReminders,
-    );
-  }
 }
