@@ -27,8 +27,13 @@ class WeightService extends ChangeNotifier {
   UserProfile get profile => _profile;
 
   Future<void> init() async {
-    final dbProfile = await _db.getProfile();
-    final dbEntries = await _db.getEntries();
+    final results = await Future.wait([
+    _db.getProfile(),
+    _db.getEntries(),
+  ]);
+
+  final dbProfile = results[0] as UserProfile?;
+  final dbEntries = results[1] as List<WeightEntry>;
 
     if (dbProfile != null || dbEntries.isNotEmpty) {
       _profile = dbProfile ?? const UserProfile();
