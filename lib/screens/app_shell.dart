@@ -1,4 +1,6 @@
+
 import 'package:flutter/material.dart';
+import 'package:flutter_native_splash/flutter_native_splash.dart';
 
 import '../services/weight_service.dart';
 import '../theme/app_colors.dart';
@@ -20,7 +22,26 @@ class _AppShellState extends State<AppShell> {
   final _weightService = WeightService();
 
   @override
+  void initState() {
+    super.initState();
+
+    _weightService.addListener(_onInitializationComplete);
+
+    if (_weightService.isInitialized) {
+      _onInitializationComplete();
+    }
+  }
+
+  void _onInitializationComplete() {
+    if (_weightService.isInitialized) {
+      _weightService.removeListener(_onInitializationComplete);
+      FlutterNativeSplash.remove();
+    }
+  }
+
+  @override
   void dispose() {
+    _weightService.removeListener(_onInitializationComplete);
     _weightService.dispose();
     super.dispose();
   }
@@ -44,11 +65,6 @@ class _AppShellState extends State<AppShell> {
         if (!_weightService.isInitialized) {
           return const Scaffold(
             backgroundColor: AppColors.background,
-            body: Center(
-              child: CircularProgressIndicator(
-                color: AppColors.primary,
-              ),
-            ),
           );
         }
 
