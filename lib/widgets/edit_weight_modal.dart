@@ -38,8 +38,7 @@ class _EditWeightModalState extends State<EditWeightModal> {
   @override
   void initState() {
     super.initState();
-    final initialDisplayWeight = widget.weightService.displayWeight(widget.entry.weightKg);
-    _weightController = TextEditingController(text: initialDisplayWeight.toStringAsFixed(1));
+    _weightController = TextEditingController(text: widget.entry.weightKg.toStringAsFixed(1));
     _noteController = TextEditingController(text: widget.entry.note ?? '');
     _selectedDate = widget.entry.date;
   }
@@ -87,7 +86,7 @@ class _EditWeightModalState extends State<EditWeightModal> {
       return;
     }
 
-    final weightKg = widget.weightService.inputWeightToKg(parsed);
+    final weightKg = parsed;
     final note = _noteController.text.trim();
 
     widget.weightService.updateEntry(
@@ -107,7 +106,6 @@ class _EditWeightModalState extends State<EditWeightModal> {
 
   @override
   Widget build(BuildContext context) {
-    final unit = widget.weightService.profile.unit;
     const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     final dateLabel = '${_selectedDate.day} ${months[_selectedDate.month - 1]} ${_selectedDate.year}';
 
@@ -177,9 +175,9 @@ class _EditWeightModalState extends State<EditWeightModal> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               style: AppTypography.titleMedium.copyWith(color: AppColors.primary),
               decoration: InputDecoration(
-                labelText: 'Peso ($unit)',
+                labelText: 'Peso (kg)',
                 labelStyle: const TextStyle(color: AppColors.textSecondary),
-                suffixText: unit,
+                suffixText: 'kg',
                 suffixStyle: AppTypography.titleMedium.copyWith(color: AppColors.textSecondary),
                 filled: true,
                 fillColor: AppColors.surfaceHighest,

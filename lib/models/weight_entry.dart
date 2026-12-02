@@ -76,21 +76,18 @@ class UserProfile {
     this.name = 'Anónimo',
     this.startingWeight = 0.0,
     this.targetWeight = 0.0,
-    this.unit = 'kg',
     this.dailyReminders = true,
   });
 
   final String name;
   final double startingWeight;
   final double targetWeight;
-  final String unit;
   final bool dailyReminders;
 
   Map<String, dynamic> toJson() => {
         'name': name,
         'startingWeight': startingWeight,
         'targetWeight': targetWeight,
-        'unit': unit,
         'dailyReminders': dailyReminders,
       };
 
@@ -98,7 +95,6 @@ class UserProfile {
         name: json['name'] as String? ?? 'Anónimo',
         startingWeight: (json['startingWeight'] as num?)?.toDouble() ?? 0.0,
         targetWeight: (json['targetWeight'] as num?)?.toDouble() ?? 0.0,
-        unit: json['unit'] as String? ?? 'kg',
         dailyReminders: json['dailyReminders'] as bool? ?? true,
       );
 
@@ -106,14 +102,12 @@ class UserProfile {
     String? name,
     double? startingWeight,
     double? targetWeight,
-    String? unit,
     bool? dailyReminders,
   }) {
     return UserProfile(
       name: name ?? this.name,
       startingWeight: startingWeight ?? this.startingWeight,
       targetWeight: targetWeight ?? this.targetWeight,
-      unit: unit ?? this.unit,
       dailyReminders: dailyReminders ?? this.dailyReminders,
     );
   }

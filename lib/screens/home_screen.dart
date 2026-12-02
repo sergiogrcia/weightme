@@ -200,12 +200,11 @@ class _CurrentWeightCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currentWeight = weightService.currentDisplayWeight;
-    final weeklyChange = weightService.weeklyChangeDisplay;
-    final unit = weightService.profile.unit;
+    final currentWeight = weightService.currentWeight;
+    final weeklyChange = weightService.weeklyChange;
     final weeklyStr = weeklyChange > 0
-        ? '+${weeklyChange.toStringAsFixed(1)} $unit'
-        : '${weeklyChange.toStringAsFixed(1)} $unit';
+        ? '+${weeklyChange.toStringAsFixed(1)} kg'
+        : '${weeklyChange.toStringAsFixed(1)} kg';
 
     final lastEntryDate = weightService.entries.isNotEmpty
         ? weightService.entries.first.dateFormatted
@@ -237,7 +236,7 @@ class _CurrentWeightCard extends StatelessWidget {
                   ),
                   TextSpan(
                     style: AppTypography.headlineLarge.copyWith(color: AppColors.textSecondary),
-                    text: ' $unit',
+                    text: ' kg',
                   ),
                 ],
               ),
@@ -295,8 +294,8 @@ class _TotalLostCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final totalLost = weightService.totalLostDisplay;
-    final startingWeight = weightService.displayWeight(weightService.profile.startingWeight);
+    final totalLost = weightService.totalLost;
+    final startingWeight = weightService.profile.startingWeight;
 
     return _SurfaceCard(
       child: Column(
@@ -313,7 +312,7 @@ class _TotalLostCard extends StatelessWidget {
                 ),
                 TextSpan(
                   style: AppTypography.titleMedium.copyWith(color: AppColors.textSecondary),
-                  text: ' ${weightService.profile.unit}',
+                  text: ' kg',
                 ),
               ],
             ),
@@ -324,7 +323,7 @@ class _TotalLostCard extends StatelessWidget {
               const Icon(Icons.celebration_outlined, color: AppColors.secondary, size: 16),
               const SizedBox(width: AppSpacing.xs),
               Text(
-                'Desde ${startingWeight.toStringAsFixed(1)} ${weightService.profile.unit}',
+                'Desde ${startingWeight.toStringAsFixed(1)} kg',
                 style: AppTypography.bodySmall,
               ),
             ],
@@ -342,9 +341,8 @@ class _GoalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final target = weightService.displayWeight(weightService.profile.targetWeight);
-    final unit = weightService.profile.unit;
-    final remaining = weightService.remainingDisplay;
+    final target = weightService.profile.targetWeight;
+    final remaining = weightService.remainingKg;
     final progress = weightService.progressPercentage;
     final percentInt = (progress * 100).toInt();
 
@@ -356,7 +354,7 @@ class _GoalCard extends StatelessWidget {
             children: [
               Text('Objetivo final', style: AppTypography.titleMedium.copyWith(color: AppColors.textSecondary)),
               const Spacer(),
-              _GoalPill(targetWeight: '$target $unit'),
+              _GoalPill(targetWeight: '${target.toStringAsFixed(1)} kg'),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
@@ -373,7 +371,7 @@ class _GoalCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('${remaining.toStringAsFixed(1)} $unit restantes', style: AppTypography.labelCaps),
+              Text('${remaining.toStringAsFixed(1)} kg restantes', style: AppTypography.labelCaps),
               Text('$percentInt%', style: AppTypography.labelCaps),
             ],
           ),

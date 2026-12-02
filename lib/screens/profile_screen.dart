@@ -32,14 +32,8 @@ class ProfileScreen extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             _AppSettingsCard(
               dailyReminders: profile.dailyReminders,
-              selectedUnit: profile.unit,
               onRemindersChanged: (val) {
                 weightService.updateProfile(profile.copyWith(dailyReminders: val));
-              },
-              onUnitChanged: (unit) {
-                if (unit != null) {
-                  weightService.updateProfile(profile.copyWith(unit: unit));
-                }
               },
             ),
             const SizedBox(height: AppSpacing.md),
@@ -196,10 +190,10 @@ class _WeightGoalsCard extends StatelessWidget {
             controller: controller,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             autofocus: true,
-            decoration: InputDecoration(
+            decoration: const InputDecoration(
               hintText: '0.0',
-              suffixText: weightService.profile.unit,
-              border: const OutlineInputBorder(),
+              suffixText: 'kg',
+              border: OutlineInputBorder(),
             ),
           ),
           actions: [
@@ -242,10 +236,10 @@ class _WeightGoalsCard extends StatelessWidget {
             controller: controller,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             autofocus: true,
-            decoration: InputDecoration(
+            decoration: const InputDecoration(
               hintText: '0.0',
-              suffixText: weightService.profile.unit,
-              border: const OutlineInputBorder(),
+              suffixText: 'kg',
+              border: OutlineInputBorder(),
             ),
           ),
           actions: [
@@ -305,7 +299,7 @@ class _WeightGoalsCard extends StatelessWidget {
                 value: profile.startingWeight > 0
                     ? profile.startingWeight.toStringAsFixed(1)
                     : '—',
-                unit: profile.unit,
+                unit: 'kg',
                 isHighlighted: false,
                 onEdit: () => _editStartingWeight(context),
               );
@@ -314,7 +308,7 @@ class _WeightGoalsCard extends StatelessWidget {
                 value: profile.targetWeight > 0
                     ? profile.targetWeight.toStringAsFixed(1)
                     : '—',
-                unit: profile.unit,
+                unit: 'kg',
                 isHighlighted: true,
                 onEdit: () => _editTargetWeight(context),
               );
@@ -344,7 +338,7 @@ class _WeightGoalsCard extends StatelessWidget {
             children: [
               const Text('Progreso total', style: AppTypography.bodySmall),
               Text(
-                '-${totalLost.toStringAsFixed(1)} ${profile.unit}',
+                '-${totalLost.toStringAsFixed(1)} kg',
                 style: AppTypography.titleMedium.copyWith(color: AppColors.secondary),
               ),
             ],
@@ -364,7 +358,7 @@ class _WeightGoalsCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text('$percentInt% completado', style: AppTypography.labelCaps),
-              Text('${remaining.toStringAsFixed(1)} ${profile.unit} restantes', style: AppTypography.labelCaps),
+              Text('${remaining.toStringAsFixed(1)} kg restantes', style: AppTypography.labelCaps),
             ],
           ),
         ],
@@ -455,15 +449,11 @@ class _GoalBox extends StatelessWidget {
 class _AppSettingsCard extends StatelessWidget {
   const _AppSettingsCard({
     required this.dailyReminders,
-    required this.selectedUnit,
     required this.onRemindersChanged,
-    required this.onUnitChanged,
   });
 
   final bool dailyReminders;
-  final String selectedUnit;
   final ValueChanged<bool> onRemindersChanged;
-  final ValueChanged<String?> onUnitChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -506,41 +496,6 @@ class _AppSettingsCard extends StatelessWidget {
                 onChanged: onRemindersChanged,
                 activeThumbColor: AppColors.primaryContainer,
                 activeTrackColor: AppColors.primary.withValues(alpha: .3),
-              ),
-            ],
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
-            child: Divider(color: AppColors.outlineVariant),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Unidad de medida', style: AppTypography.bodyLarge),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceHighest,
-                  borderRadius: BorderRadius.all(AppRadius.small),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: selectedUnit,
-                    dropdownColor: AppColors.surfaceHighest,
-                    style: AppTypography.bodySmall.copyWith(color: AppColors.textPrimary),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'kg',
-                        child: Text('Kilogramos (kg)'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'lbs',
-                        child: Text('Libras (lbs)'),
-                      ),
-                    ],
-                    onChanged: onUnitChanged,
-                  ),
-                ),
               ),
             ],
           ),

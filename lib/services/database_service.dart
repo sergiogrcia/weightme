@@ -113,6 +113,7 @@ class DatabaseService {
     final db = await database;
     final data = profile.toJson();
     data['id'] = 1;
+    data['unit'] = 'kg';
     data['dailyReminders'] = profile.dailyReminders ? 1 : 0;
     await db.insert('profile', data, conflictAlgorithm: ConflictAlgorithm.replace);
   }
@@ -125,6 +126,7 @@ class DatabaseService {
 
       final profileData = profile.toJson();
       profileData['id'] = 1;
+      profileData['unit'] = 'kg';
       profileData['dailyReminders'] = profile.dailyReminders ? 1 : 0;
       await txn.insert('profile', profileData, conflictAlgorithm: ConflictAlgorithm.replace);
 

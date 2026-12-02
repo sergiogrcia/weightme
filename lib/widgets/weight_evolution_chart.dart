@@ -18,7 +18,6 @@ class WeightEvolutionChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final entries = _getFilteredEntries();
-    final unitStr = weightService?.profile.unit ?? 'kg';
 
     if (entries.isEmpty) {
       return Center(
@@ -59,9 +58,9 @@ class WeightEvolutionChart extends StatelessWidget {
       maxWeight = max + padding;
     }
 
-    final topLabel = '${maxWeight.toStringAsFixed(1)} $unitStr';
-    final midLabel = '${((minWeight + maxWeight) / 2).toStringAsFixed(1)} $unitStr';
-    final botLabel = '${minWeight.toStringAsFixed(1)} $unitStr';
+    final topLabel = '${maxWeight.toStringAsFixed(1)} kg';
+    final midLabel = '${((minWeight + maxWeight) / 2).toStringAsFixed(1)} kg';
+    final botLabel = '${minWeight.toStringAsFixed(1)} kg';
 
     final xLabels = _getXLabels(entries);
 
@@ -126,7 +125,7 @@ class WeightEvolutionChart extends StatelessWidget {
     return filtered.map((e) {
       return _ChartPointData(
         date: e.date,
-        weightVal: weightService!.displayWeight(e.weightKg),
+        weightVal: e.weightKg,
       );
     }).toList();
   }

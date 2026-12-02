@@ -34,7 +34,7 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
   void initState() {
     super.initState();
     _weightController = TextEditingController(
-      text: widget.weightService.currentDisplayWeight.toStringAsFixed(1),
+      text: widget.weightService.currentWeight.toStringAsFixed(1),
     );
   }
 
@@ -94,10 +94,9 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
 
   void _save() {
     if (!_formKey.currentState!.validate()) return;
-    final inputWeight = double.tryParse(_weightController.text.replaceAll(',', '.'));
-    if (inputWeight == null) return;
+    final weightKg = double.tryParse(_weightController.text.replaceAll(',', '.'));
+    if (weightKg == null) return;
 
-    final weightKg = widget.weightService.inputWeightToKg(inputWeight);
     final note = _noteController.text.trim();
     widget.weightService.addEntry(
       weightKg: weightKg,
@@ -105,14 +104,13 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
       note: note.isEmpty ? null : note,
     );
 
-    final unit = widget.weightService.profile.unit;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
           children: [
             const Icon(Icons.check_circle, color: AppColors.secondary),
             const SizedBox(width: AppSpacing.xs),
-            Text('¡Registro de ${inputWeight.toStringAsFixed(1)} $unit guardado!'),
+            Text('¡Registro de ${weightKg.toStringAsFixed(1)} kg guardado!'),
           ],
         ),
         duration: const Duration(seconds: 2),
@@ -164,7 +162,6 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
                           const SizedBox(height: AppSpacing.md),
                           _WeightInput(
                             controller: _weightController,
-                            unit: widget.weightService.profile.unit,
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           _DateSelector(
@@ -318,10 +315,9 @@ class _SegmentButton extends StatelessWidget {
 }
 
 class _WeightInput extends StatelessWidget {
-  const _WeightInput({required this.controller, required this.unit});
+  const _WeightInput({required this.controller});
 
   final TextEditingController controller;
-  final String unit;
 
   @override
   Widget build(BuildContext context) {
@@ -357,7 +353,7 @@ class _WeightInput extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                child: Text(' $unit', style: AppTypography.titleMedium.copyWith(color: AppColors.textSecondary)),
+                child: Text(' kg', style: AppTypography.titleMedium.copyWith(color: AppColors.textSecondary)),
               ),
             ],
           ),

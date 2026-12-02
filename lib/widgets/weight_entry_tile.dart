@@ -18,9 +18,8 @@ class WeightEntryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final weightVal = weightService?.displayWeight(entry.weightKg) ?? entry.weightKg;
-    final deltaVal = weightService?.displayWeight(entry.delta) ?? entry.delta;
-    final unitStr = weightService?.profile.unit ?? 'kg';
+    final weightVal = entry.weightKg;
+    final deltaVal = entry.delta;
 
     final isUp = entry.delta > 0;
     final isDown = entry.delta < 0;
@@ -65,7 +64,7 @@ class WeightEntryTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${weightVal.toStringAsFixed(1)} $unitStr',
+                    '${weightVal.toStringAsFixed(1)} kg',
                     style: AppTypography.titleMedium,
                   ),
                   if (entry.note != null && entry.note!.isNotEmpty)
