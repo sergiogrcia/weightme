@@ -223,6 +223,8 @@ class ProfileScreen extends StatelessWidget {
     String message, {
     required bool success,
   }) {
+    final foregroundColor = success ? AppColors.background : AppColors.error;
+
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
@@ -230,13 +232,38 @@ class ProfileScreen extends StatelessWidget {
           content: Row(
             children: [
               Icon(
-                success ? Icons.check_circle : Icons.error_outline,
-                color: success ? AppColors.secondary : AppColors.error,
+                success
+                    ? Icons.check_circle_outline_rounded
+                    : Icons.error_outline_rounded,
+                color: foregroundColor,
+                size: 20,
               ),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(child: Text(message)),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  message,
+                  style: AppTypography.bodySmall.copyWith(
+                    color: foregroundColor,
+                  ),
+                ),
+              ),
             ],
           ),
+          backgroundColor: success ? AppColors.primary : AppColors.surfaceHigh,
+          behavior: SnackBarBehavior.floating,
+          elevation: 0,
+          duration: const Duration(seconds: 3),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          margin: const EdgeInsets.fromLTRB(
+            AppSpacing.mobileMargin,
+            0,
+            AppSpacing.mobileMargin,
+            AppSpacing.sm,
+          ),
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.card),
         ),
       );
   }

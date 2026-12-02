@@ -94,28 +94,61 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
 
   void _save() {
     if (!_formKey.currentState!.validate()) return;
-    final weightKg = double.tryParse(_weightController.text.replaceAll(',', '.'));
+
+    final weightKg = double.tryParse(
+      _weightController.text.replaceAll(',', '.'),
+    );
+
     if (weightKg == null) return;
 
     final note = _noteController.text.trim();
+
     widget.weightService.addEntry(
       weightKg: weightKg,
       date: _selectedDate,
       note: note.isEmpty ? null : note,
     );
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.check_circle, color: AppColors.secondary),
-            const SizedBox(width: AppSpacing.xs),
-            Text('¡Registro de ${weightKg.toStringAsFixed(1)} kg guardado!'),
-          ],
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(
+                Icons.check_circle_outline_rounded,
+                color: AppColors.background,
+                size: 20,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Peso de ${weightKg.toStringAsFixed(1)} kg guardado.',
+                  style: AppTypography.bodySmall.copyWith(
+                    color: AppColors.background,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: AppColors.primary,
+          behavior: SnackBarBehavior.floating,
+          elevation: 0,
+          duration: const Duration(seconds: 3),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          margin: const EdgeInsets.fromLTRB(
+            AppSpacing.mobileMargin,
+            0,
+            AppSpacing.mobileMargin,
+            AppSpacing.sm,
+          ),
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.card),
         ),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+      );
+
     widget.onCancel();
   }
 
@@ -160,9 +193,7 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: AppSpacing.md),
-                          _WeightInput(
-                            controller: _weightController,
-                          ),
+                          _WeightInput(controller: _weightController),
                           const SizedBox(height: AppSpacing.sm),
                           _DateSelector(
                             label: _dateLabel,
@@ -181,14 +212,21 @@ class _AddWeightScreenState extends State<AddWeightScreen> {
                               icon: const Icon(Icons.add_task),
                               label: const Text('Guardar registro'),
                               style: FilledButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
                                 textStyle: AppTypography.titleMedium,
                               ),
                             ),
                           ),
                           TextButton(
                             onPressed: widget.onCancel,
-                            child: Text('Cancelar', style: AppTypography.bodyLarge.copyWith(color: AppColors.textSecondary)),
+                            child: Text(
+                              'Cancelar',
+                              style: AppTypography.bodyLarge.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -238,10 +276,7 @@ class _Header extends StatelessWidget {
 }
 
 class _SegmentedBar extends StatelessWidget {
-  const _SegmentedBar({
-    required this.selectedIndex,
-    required this.onChanged,
-  });
+  const _SegmentedBar({required this.selectedIndex, required this.onChanged});
 
   final int selectedIndex;
   final ValueChanged<int> onChanged;
@@ -253,7 +288,9 @@ class _SegmentedBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceHigh,
         borderRadius: AppRadius.pill,
-        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: .35)),
+        border: Border.all(
+          color: AppColors.outlineVariant.withValues(alpha: .35),
+        ),
       ),
       child: Row(
         children: [
@@ -325,7 +362,10 @@ class _WeightInput extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('PESO', style: AppTypography.labelCaps.copyWith(color: AppColors.primary)),
+          Text(
+            'PESO',
+            style: AppTypography.labelCaps.copyWith(color: AppColors.primary),
+          ),
           const SizedBox(height: AppSpacing.sm),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -335,9 +375,14 @@ class _WeightInput extends StatelessWidget {
                 width: 205,
                 child: TextFormField(
                   controller: controller,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   textAlign: TextAlign.center,
-                  style: AppTypography.displayLarge.copyWith(fontSize: 64, height: 1),
+                  style: AppTypography.displayLarge.copyWith(
+                    fontSize: 64,
+                    height: 1,
+                  ),
                   decoration: const InputDecoration(
                     isDense: true,
                     filled: false,
@@ -345,15 +390,25 @@ class _WeightInput extends StatelessWidget {
                     contentPadding: EdgeInsets.zero,
                   ),
                   validator: (value) {
-                    final weight = double.tryParse(value?.replaceAll(',', '.') ?? '');
-                    if (weight == null || weight <= 0) return 'Introduce un peso válido';
+                    final weight = double.tryParse(
+                      value?.replaceAll(',', '.') ?? '',
+                    );
+                    if (weight == null || weight <= 0) {
+                      return 'Introduce un peso válido';
+                    }
+
                     return null;
                   },
                 ),
               ),
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                child: Text(' kg', style: AppTypography.titleMedium.copyWith(color: AppColors.textSecondary)),
+                child: Text(
+                  ' kg',
+                  style: AppTypography.titleMedium.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
               ),
             ],
           ),
@@ -386,7 +441,10 @@ class _DateSelector extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(left: AppSpacing.xs),
-            child: Text('FECHA', style: AppTypography.labelCaps.copyWith(color: AppColors.primary)),
+            child: Text(
+              'FECHA',
+              style: AppTypography.labelCaps.copyWith(color: AppColors.primary),
+            ),
           ),
           const SizedBox(height: AppSpacing.xs),
           Row(
@@ -396,9 +454,17 @@ class _DateSelector extends StatelessWidget {
               TextButton.icon(
                 onPressed: onPickDate,
                 icon: const Icon(Icons.calendar_today_outlined, size: 20),
-                label: Text(label, style: AppTypography.bodySmall.copyWith(color: AppColors.textPrimary)),
+                label: Text(
+                  label,
+                  style: AppTypography.bodySmall.copyWith(
+                    color: AppColors.textPrimary,
+                  ),
+                ),
               ),
-              _RoundIconButton(icon: Icons.chevron_right, onPressed: nextEnabled ? onNext : null),
+              _RoundIconButton(
+                icon: Icons.chevron_right,
+                onPressed: nextEnabled ? onNext : null,
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -426,7 +492,10 @@ class _NotesInput extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(left: AppSpacing.xs),
-            child: Text('NOTA OPCIONAL', style: AppTypography.labelCaps.copyWith(color: AppColors.primary)),
+            child: Text(
+              'NOTA OPCIONAL',
+              style: AppTypography.labelCaps.copyWith(color: AppColors.primary),
+            ),
           ),
           const SizedBox(height: AppSpacing.xs),
           SizedBox(
@@ -436,13 +505,19 @@ class _NotesInput extends StatelessWidget {
               expands: true,
               maxLines: null,
               textAlignVertical: TextAlignVertical.center,
-              style: AppTypography.bodySmall.copyWith(color: AppColors.textPrimary),
+              style: AppTypography.bodySmall.copyWith(
+                color: AppColors.textPrimary,
+              ),
               decoration: InputDecoration(
                 filled: false,
                 border: InputBorder.none,
                 hintText: 'Ej. En vacaciones, después de entrenar...',
-                hintStyle: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary.withValues(alpha: .55)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                hintStyle: AppTypography.bodySmall.copyWith(
+                  color: AppColors.textSecondary.withValues(alpha: .55),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs,
+                ),
               ),
             ),
           ),
@@ -480,10 +555,15 @@ class _FormSurface extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: .35)),
+        border: Border.all(
+          color: AppColors.outlineVariant.withValues(alpha: .35),
+        ),
         borderRadius: AppRadius.card,
         boxShadow: [
-          BoxShadow(color: AppColors.primary.withValues(alpha: .05), blurRadius: 40),
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: .05),
+            blurRadius: 40,
+          ),
         ],
       ),
       child: child,
