@@ -132,12 +132,6 @@ class _CurrentWeightCard extends StatelessWidget {
         ? AppColors.secondary
         : AppColors.textSecondary;
 
-    final changeIcon = isGain
-        ? Icons.trending_up
-        : isLoss
-        ? Icons.trending_down
-        : Icons.trending_flat;
-
     final weeklyText = !hasWeeklyChange
         ? '—'
         : '${weeklyChange > 0 ? '+' : ''}${weeklyChange.toStringAsFixed(1)} kg';
