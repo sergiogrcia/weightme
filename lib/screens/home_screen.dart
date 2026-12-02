@@ -46,14 +46,24 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   Text(
                     'Resumen',
-                    style: AppTypography.headlineLarge.copyWith(fontSize: 28, height: 36 / 28),
+                    style: AppTypography.headlineLarge.copyWith(
+                      fontSize: 28,
+                      height: 36 / 28,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   const Text(
-                    'Tu progreso de un vistazo.',
+                    'Tu evolución de un vistazo.',
                     style: AppTypography.bodyLarge,
                   ),
                   const SizedBox(height: AppSpacing.lg),
+
+                  // Peso actual
+                  _CurrentWeightCard(weightService: service),
+
+                  const SizedBox(height: AppSpacing.md),
+
+                  // Gráfica de evolución
                   _ChartCard(
                     selectedPeriod: _selectedPeriod,
                     weightService: service,
@@ -61,13 +71,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       setState(() => _selectedPeriod = period);
                     },
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  _CurrentWeightCard(weightService: service),
-                  const SizedBox(height: AppSpacing.md),
-                  _TotalLostCard(weightService: service),
-                  const SizedBox(height: AppSpacing.md),
-                  _GoalCard(weightService: service),
-                  const SizedBox(height: AppSpacing.md),
+
+                  const SizedBox(height: AppSpacing.lg),
+
+                  // Últimos registros
+                  _RecentEntriesSection(weightService: service),
+
+                  const SizedBox(height: AppSpacing.lg),
+
+                  // Acción principal
                   _LogWeightButton(onPressed: widget.onAddWeight),
                 ],
               ),
@@ -99,34 +111,156 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-class _ChartCard extends StatelessWidget {
-  const _ChartCard({
-    required this.selectedPeriod,
-    required this.onPeriodChanged,
-    this.weightService,
-  });
+class _CurrentWeightCard extends StatelessWidget {
+  const _CurrentWeightCard({required this.weightService});
 
-  final String selectedPeriod;
-  final ValueChanged<String> onPeriodChanged;
-  final WeightService? weightService;
+  final WeightService weightService;
 
   @override
   Widget build(BuildContext context) {
+    final entries = weightService.entries;
+    final hasEntries = entries.isNotEmpty;
+    final hasWeeklyChange = entries.length >= 2;
+
+    final weeklyChange = weightService.weeklyChange;
+    final isGain = weeklyChange > 0;
+    final isLoss = weeklyChange < 0;
+
+    final changeColor = isGain
+        ? AppColors.error
+        : isLoss
+        ? AppColors.secondary
+        : AppColors.textSecondary;
+
+    final changeIcon = isGain
+        ? Icons.trending_up
+        : isLoss
+        ? Icons.trending_down
+        : Icons.trending_flat;
+
+    final weeklyText = !hasWeeklyChange
+        ? '—'
+        : '${weeklyChange > 0 ? '+' : ''}${weeklyChange.toStringAsFixed(1)} kg';
+
+    final lastEntryDate = hasEntries
+        ? entries.first.dateFormatted
+        : 'Sin registros';
+
     return _SurfaceCard(
-      height: 380,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Text('Evolución de peso', style: AppTypography.titleMedium),
+              Text(
+                'Peso actual',
+                style: AppTypography.titleMedium.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
               const Spacer(),
-              const Icon(Icons.info_outline, color: AppColors.textSecondary, size: 20),
             ],
           ),
+          const SizedBox(height: AppSpacing.md),
+          Center(
+            child: RichText(
+              text: TextSpan(
+                children: [
+                  TextSpan(
+                    text: hasEntries
+                        ? weightService.currentWeight.toStringAsFixed(1)
+                        : '—',
+                    style: AppTypography.displayLarge.copyWith(
+                      fontSize: 64,
+                      height: 1,
+                    ),
+                  ),
+                  TextSpan(
+                    text: hasEntries ? ' kg' : '',
+                    style: AppTypography.headlineLarge.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          const Divider(color: AppColors.outlineVariant),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Expanded(
+                child: _Metric(
+                  label: 'ÚLTIMOS 7 DÍAS',
+                  value: weeklyText,
+                  valueColor: changeColor,
+                ),
+              ),
+              Expanded(
+                child: _Metric(label: 'ÚLTIMO REGISTRO', value: lastEntryDate),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Metric extends StatelessWidget {
+  const _Metric({required this.label, required this.value, this.valueColor});
+
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: AppTypography.labelCaps.copyWith(
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xxs),
+        Text(
+          value,
+          style: AppTypography.bodySmall.copyWith(
+            color: valueColor ?? AppColors.textPrimary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ChartCard extends StatelessWidget {
+  const _ChartCard({
+    required this.selectedPeriod,
+    required this.onPeriodChanged,
+    required this.weightService,
+  });
+
+  final String selectedPeriod;
+  final ValueChanged<String> onPeriodChanged;
+  final WeightService weightService;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SurfaceCard(
+      height: 370,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Evolución de peso', style: AppTypography.titleMedium),
           const SizedBox(height: AppSpacing.xxs),
-          Text(
-            'Línea de tendencia y promedio diario',
+          const Text(
+            'Evolución de tus registros.',
             style: AppTypography.bodySmall,
           ),
           const SizedBox(height: AppSpacing.md),
@@ -176,7 +310,9 @@ class _PeriodButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primary.withValues(alpha: .18) : AppColors.surfaceHighest,
+          color: selected
+              ? AppColors.primary.withValues(alpha: .18)
+              : AppColors.surfaceHighest,
           borderRadius: BorderRadius.all(AppRadius.small),
         ),
         child: Center(
@@ -193,208 +329,73 @@ class _PeriodButton extends StatelessWidget {
   }
 }
 
-class _CurrentWeightCard extends StatelessWidget {
-  const _CurrentWeightCard({required this.weightService});
+class _RecentEntriesSection extends StatelessWidget {
+  const _RecentEntriesSection({required this.weightService});
 
   final WeightService weightService;
 
   @override
   Widget build(BuildContext context) {
-    final currentWeight = weightService.currentWeight;
-    final weeklyChange = weightService.weeklyChange;
-    final weeklyStr = weeklyChange > 0
-        ? '+${weeklyChange.toStringAsFixed(1)} kg'
-        : '${weeklyChange.toStringAsFixed(1)} kg';
+    final entries = weightService.entries.take(3).toList();
 
-    final lastEntryDate = weightService.entries.isNotEmpty
-        ? weightService.entries.first.dateFormatted
-        : 'Sin registros';
-
-    return _SurfaceCard(
-      height: 280,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text('Peso actual', style: AppTypography.titleMedium.copyWith(color: AppColors.textSecondary)),
-              const Spacer(),
-              Icon(
-                weeklyChange <= 0 ? Icons.trending_down : Icons.trending_up,
-                color: weeklyChange <= 0 ? AppColors.secondary : AppColors.error,
-              ),
-            ],
-          ),
-          const Spacer(),
-          Center(
-            child: RichText(
-              text: TextSpan(
-                children: [
-                  TextSpan(
-                    style: AppTypography.displayLarge.copyWith(fontSize: 68, height: 1),
-                    text: currentWeight.toStringAsFixed(1),
-                  ),
-                  TextSpan(
-                    style: AppTypography.headlineLarge.copyWith(color: AppColors.textSecondary),
-                    text: ' kg',
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const Spacer(),
-          const Divider(color: AppColors.outlineVariant),
-          const SizedBox(height: AppSpacing.xs),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _Metric(
-                label: 'ESTA SEMANA',
-                value: weeklyStr,
-                highlight: weeklyChange <= 0,
-              ),
-              _Metric(label: 'ÚLTIMO REGISTRO', value: lastEntryDate),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Metric extends StatelessWidget {
-  const _Metric({required this.label, required this.value, this.highlight = false});
-
-  final String label;
-  final String value;
-  final bool highlight;
-
-  @override
-  Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: AppTypography.labelCaps),
-        const SizedBox(height: AppSpacing.xxs),
-        Text(
-          value,
-          style: AppTypography.bodySmall.copyWith(
-            color: highlight ? AppColors.secondary : AppColors.textPrimary,
-          ),
+        Text('Últimos registros', style: AppTypography.titleMedium),
+        const SizedBox(height: AppSpacing.sm),
+        _SurfaceCard(
+          child: entries.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+                  child: Center(
+                    child: Text(
+                      'Todavía no tienes registros.',
+                      style: AppTypography.bodySmall,
+                    ),
+                  ),
+                )
+              : Column(
+                  children: [
+                    for (int i = 0; i < entries.length; i++) ...[
+                      _RecentEntryRow(entry: entries[i]),
+                      if (i != entries.length - 1)
+                        const Divider(
+                          color: AppColors.outlineVariant,
+                          height: AppSpacing.lg,
+                        ),
+                    ],
+                  ],
+                ),
         ),
       ],
     );
   }
 }
 
-class _TotalLostCard extends StatelessWidget {
-  const _TotalLostCard({required this.weightService});
+class _RecentEntryRow extends StatelessWidget {
+  const _RecentEntryRow({required this.entry});
 
-  final WeightService weightService;
+  final dynamic entry;
 
   @override
   Widget build(BuildContext context) {
-    final totalLost = weightService.totalLost;
-    final startingWeight = weightService.profile.startingWeight;
-
-    return _SurfaceCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Total perdido', style: AppTypography.titleMedium.copyWith(color: AppColors.textSecondary)),
-          const SizedBox(height: AppSpacing.md),
-          RichText(
-            text: TextSpan(
-              children: [
-                TextSpan(
-                  style: AppTypography.displayLarge.copyWith(color: AppColors.secondary),
-                  text: totalLost.toStringAsFixed(1),
-                ),
-                TextSpan(
-                  style: AppTypography.titleMedium.copyWith(color: AppColors.textSecondary),
-                  text: ' kg',
-                ),
-              ],
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            entry.dateFormatted,
+            style: AppTypography.bodySmall.copyWith(
+              color: AppColors.textSecondary,
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              const Icon(Icons.celebration_outlined, color: AppColors.secondary, size: 16),
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                'Desde ${startingWeight.toStringAsFixed(1)} kg',
-                style: AppTypography.bodySmall,
-              ),
-            ],
+        ),
+        Text(
+          '${entry.weightKg.toStringAsFixed(1)} kg',
+          style: AppTypography.titleMedium.copyWith(
+            fontWeight: FontWeight.w600,
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GoalCard extends StatelessWidget {
-  const _GoalCard({required this.weightService});
-
-  final WeightService weightService;
-
-  @override
-  Widget build(BuildContext context) {
-    final target = weightService.profile.targetWeight;
-    final remaining = weightService.remainingKg;
-    final progress = weightService.progressPercentage;
-    final percentInt = (progress * 100).toInt();
-
-    return _SurfaceCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text('Objetivo final', style: AppTypography.titleMedium.copyWith(color: AppColors.textSecondary)),
-              const Spacer(),
-              _GoalPill(targetWeight: '${target.toStringAsFixed(1)} kg'),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          ClipRRect(
-            borderRadius: AppRadius.pill,
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 12,
-              backgroundColor: AppColors.surfaceHighest,
-              color: AppColors.primary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('${remaining.toStringAsFixed(1)} kg restantes', style: AppTypography.labelCaps),
-              Text('$percentInt%', style: AppTypography.labelCaps),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GoalPill extends StatelessWidget {
-  const _GoalPill({required this.targetWeight});
-
-  final String targetWeight;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: AppSpacing.xxs),
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: .12),
-        borderRadius: AppRadius.pill,
-      ),
-      child: Text(targetWeight, style: AppTypography.labelCaps.copyWith(color: AppColors.primary)),
+        ),
+      ],
     );
   }
 }
@@ -412,7 +413,9 @@ class _LogWeightButton extends StatelessWidget {
         onPressed: onPressed,
         icon: const Icon(Icons.add),
         label: const Text('Registrar peso'),
-        style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
+        style: FilledButton.styleFrom(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+        ),
       ),
     );
   }
@@ -435,7 +438,10 @@ class _SurfaceCard extends StatelessWidget {
         border: Border.all(color: AppColors.surfaceHighest),
         borderRadius: AppRadius.card,
         boxShadow: [
-          BoxShadow(color: AppColors.primary.withValues(alpha: .08), blurRadius: 40),
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: .08),
+            blurRadius: 40,
+          ),
         ],
       ),
       child: child,

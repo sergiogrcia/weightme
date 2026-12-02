@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 
@@ -63,9 +62,7 @@ class _AppShellState extends State<AppShell> {
       listenable: _weightService,
       builder: (context, child) {
         if (!_weightService.isInitialized) {
-          return const Scaffold(
-            backgroundColor: AppColors.background,
-          );
+          return const Scaffold(backgroundColor: AppColors.background);
         }
 
         return Scaffold(
