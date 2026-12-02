@@ -26,10 +26,10 @@ class AppBottomNavigation extends StatelessWidget {
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             _NavigationIcon(
               icon: Icons.home_rounded,
-              label: 'Inicio',
               selected: currentIndex == 0,
               onPressed: () => onDestinationSelected(0),
             ),
@@ -39,7 +39,6 @@ class AppBottomNavigation extends StatelessWidget {
             ),
             _NavigationIcon(
               icon: Icons.person_outline_rounded,
-              label: 'Perfil',
               selected: currentIndex == 2,
               onPressed: () => onDestinationSelected(2),
             ),
@@ -58,45 +57,37 @@ class _AddNavigationIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const double iconCenterY = 21.0;
-    const double circleSize = 50.0;
+    const double circleSize = 50;
 
     return InkWell(
       onTap: onPressed,
-      borderRadius: const BorderRadius.all(AppRadius.medium),
+      borderRadius: AppRadius.pill,
       child: SizedBox(
         width: 60,
-        height: 56,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.topCenter,
-          children: [
-            Positioned(
-              top: iconCenterY - (circleSize / 2),
-              child: Container(
-                width: circleSize,
-                height: circleSize,
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: selected
-                          ? AppColors.primary.withValues(alpha: .5)
-                          : AppColors.primary.withValues(alpha: .25),
-                      blurRadius: selected ? 12 : 6,
-                      spreadRadius: selected ? 1 : 0,
-                    ),
-                  ],
+        height: 60,
+        child: Center(
+          child: Container(
+            width: circleSize,
+            height: circleSize,
+            decoration: BoxDecoration(
+              color: AppColors.primary,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primary.withValues(
+                    alpha: selected ? .5 : .25,
+                  ),
+                  blurRadius: selected ? 12 : 6,
+                  spreadRadius: selected ? 1 : 0,
                 ),
-                child: const Icon(
-                  Icons.add_rounded,
-                  color: Color(0xFF060060),
-                  size: 28,
-                ),
-              ),
+              ],
             ),
-          ],
+            child: const Icon(
+              Icons.add_rounded,
+              color: Color(0xFF060060),
+              size: 32,
+            ),
+          ),
         ),
       ),
     );
@@ -106,51 +97,24 @@ class _AddNavigationIcon extends StatelessWidget {
 class _NavigationIcon extends StatelessWidget {
   const _NavigationIcon({
     required this.icon,
-    required this.label,
     required this.selected,
     required this.onPressed,
   });
 
   final IconData icon;
-  final String label;
   final bool selected;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return TextButton(
+    return IconButton(
       onPressed: onPressed,
-      style: TextButton.styleFrom(
+      style: IconButton.styleFrom(
         foregroundColor: selected ? AppColors.primary : AppColors.textSecondary,
-        fixedSize: const Size(60, 56),
-        padding: EdgeInsets.zero,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(AppRadius.medium),
-        ),
+        backgroundColor: Colors.transparent,
+        fixedSize: const Size(52, 52),
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-            decoration: BoxDecoration(
-              color: selected
-                  ? AppColors.primary.withValues(alpha: .15)
-                  : Colors.transparent,
-              borderRadius: AppRadius.pill,
-            ),
-            child: Icon(icon, size: 21),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
-        ],
-      ),
+      icon: Icon(icon, size: 29),
     );
   }
 }
