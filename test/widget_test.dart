@@ -75,18 +75,16 @@ void main() {
     expect(find.text('Guardar registro'), findsOneWidget);
   });
 
-  test('Rellena automáticamente días pasados sin registro con el peso anterior', () async {
+  test('Rellena varios días consecutivos, huecos intermedios y usa el peso anterior', () async {
     final now = DateTime.now();
+    final fourDaysAgo = DateTime(now.year, now.month, now.day - 4);
     final twoDaysAgo = DateTime(now.year, now.month, now.day - 2);
     final yesterday = DateTime(now.year, now.month, now.day - 1);
 
-    await DatabaseService().insertEntry(
-      WeightEntry(
-        id: 'seed_two_days_ago',
-        date: twoDaysAgo,
-        weightKg: 80.0,
-      ),
-    );
+    await DatabaseService().insertEntries([
+      WeightEntry(id: 'm_4', date: fourDaysAgo, weightKg: 82.0),
+      WeightEntry(id: 'm_2', date: twoDaysAgo, weightKg: 80.0),
+    ]);
 
     final service = WeightService();
     for (var i = 0; i < 50; i++) {
@@ -95,33 +93,54 @@ void main() {
     }
 
     expect(service.isInitialized, isTrue);
-    expect(service.entries.length, 2);
-    expect(service.entries.first.weightKg, 80.0);
-    expect(service.entries.first.isAuto, isTrue);
-    expect(service.entries.first.date.year, yesterday.year);
-    expect(service.entries.first.date.month, yesterday.month);
-    expect(service.entries.first.date.day, yesterday.day);
+    // 4 días atrás (82.0), 3 días atrás (auto 82.0), 2 días atrás (80.0), ayer (auto 80.0)
+    expect(service.entries.length, 4);
+    expect(service.entries[0].date.day, yesterday.day);
+    expect(service.entries[0].weightKg, 80.0);
+    expect(service.entries[0].isAuto, isTrue);
 
-    // Al introducir el peso real de ayer, sustituye el automático sin duplicar
+    expect(service.entries[1].id, 'm_2');
+    expect(service.entries[1].weightKg, 80.0);
+    expect(service.entries[1].isAuto, isFalse);
+
+    expect(service.entries[2].weightKg, 82.0);
+    expect(service.entries[2].isAuto, isTrue);
+
+    expect(service.entries[3].id, 'm_4');
+    expect(service.entries[3].weightKg, 82.0);
+    expect(service.entries[3].isAuto, isFalse);
+
+    // Sustitución de automático por manual sin duplicados
     await service.addEntry(weightKg: 79.2, date: yesterday);
-    expect(service.entries.length, 2);
+    expect(service.entries.length, 4);
     expect(service.entries.first.weightKg, 79.2);
     expect(service.entries.first.isAuto, isFalse);
 
+    // Persistencia de deltas en SQLite tras modificar registros
+    final dbEntries = await DatabaseService().getEntries();
+    expect(dbEntries.first.delta, -0.8);
+
+    // Reinicio del servicio mantiene los registros automáticos y manuales
     service.dispose();
+    final restarted = WeightService();
+    for (var i = 0; i < 50; i++) {
+      if (restarted.isInitialized) break;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(restarted.entries.length, 4);
+    expect(restarted.entries.first.weightKg, 79.2);
+    restarted.dispose();
   });
 
-  test('No regenera un registro automático eliminado manualmente al reiniciar', () async {
+  test('Al eliminar un registro pasado se autorrellena posteriormente y no sobrescribe manuales', () async {
     final now = DateTime.now();
     final twoDaysAgo = DateTime(now.year, now.month, now.day - 2);
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
 
-    await DatabaseService().insertEntry(
-      WeightEntry(
-        id: 'seed_two_days_ago',
-        date: twoDaysAgo,
-        weightKg: 80.0,
-      ),
-    );
+    await DatabaseService().insertEntries([
+      WeightEntry(id: 'seed_2', date: twoDaysAgo, weightKg: 80.0),
+      WeightEntry(id: 'seed_1', date: yesterday, weightKg: 79.0),
+    ]);
 
     final service1 = WeightService();
     for (var i = 0; i < 50; i++) {
@@ -129,18 +148,44 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
 
+    // No sobrescribe el registro manual existente de ayer
     expect(service1.entries.length, 2);
-    await service1.deleteEntry(service1.entries.first.id);
+    expect(service1.entries.first.weightKg, 79.0);
+    expect(service1.entries.first.isAuto, isFalse);
+
+    // Eliminar el registro de ayer y comprobar autorrelleno posterior (checkMissingPastDays)
+    await service1.deleteEntry('seed_1');
     expect(service1.entries.length, 1);
+
+    await service1.checkMissingPastDays();
+    expect(service1.entries.length, 2);
+    expect(service1.entries.first.weightKg, 80.0);
+    expect(service1.entries.first.isAuto, isTrue);
+
     service1.dispose();
+  });
 
-    final service2 = WeightService();
-    for (var i = 0; i < 50; i++) {
-      if (service2.isInitialized) break;
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    }
+  test('Compatibilidad con registros anteriores a la migración v4 (sin isAuto)', () {
+    final legacyJson = {
+      'id': 'legacy_1',
+      'date': DateTime(2026, 1, 10).toIso8601String(),
+      'weightKg': 75.5,
+      'note': 'Antiguo',
+      'delta': 0.0,
+    };
+    final entry = WeightEntry.fromJson(legacyJson);
+    expect(entry.isAuto, isFalse);
+    expect(entry.weightKg, 75.5);
 
-    expect(service2.entries.length, 1);
-    service2.dispose();
+    final sqliteRowV3 = {
+      'id': 'legacy_2',
+      'date': DateTime(2026, 1, 11).toIso8601String(),
+      'weightKg': 75.0,
+      'note': null,
+      'delta': -0.5,
+      'isAuto': 0,
+    };
+    final entryFromRow = WeightEntry.fromJson(sqliteRowV3);
+    expect(entryFromRow.isAuto, isFalse);
   });
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 
@@ -19,12 +21,14 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int _currentIndex = 0;
   int _addVisitToken = 0;
+  Timer? _midnightTimer;
   final _weightService = WeightService();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _scheduleMidnightCheck();
 
     _weightService.addListener(_onInitializationComplete);
 
@@ -33,10 +37,23 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
+  void _scheduleMidnightCheck() {
+    _midnightTimer?.cancel();
+    final now = DateTime.now();
+    final nextMidnight = DateTime(now.year, now.month, now.day + 1, 0, 0, 1);
+    final delay = nextMidnight.difference(now);
+
+    _midnightTimer = Timer(delay, () {
+      _weightService.checkMissingPastDays();
+      _scheduleMidnightCheck();
+    });
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _weightService.checkMissingPastDays();
+      _scheduleMidnightCheck();
     }
   }
 
@@ -49,6 +66,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _midnightTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _weightService.removeListener(_onInitializationComplete);
     _weightService.dispose();

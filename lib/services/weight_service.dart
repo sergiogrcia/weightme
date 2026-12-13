@@ -15,7 +15,6 @@ class WeightService extends ChangeNotifier {
 
   static const _legacyEntriesKey = 'weightme_entries_v1';
   static const _legacyProfileKey = 'weightme_profile_v1';
-  static const _autoFilledUntilKey = 'weightme_last_autofill_day_v1';
 
   final DatabaseService _db = DatabaseService();
 
@@ -65,7 +64,7 @@ class WeightService extends ChangeNotifier {
       await prefs.remove(_legacyProfileKey);
     }
 
-    _sortEntriesAndCalculateDeltas();
+    await _recalculateAndPersistDeltas();
     await _fillMissingPastDays();
 
     _isInitialized = true;
@@ -88,64 +87,48 @@ class WeightService extends ChangeNotifier {
     final today = DateTime(now.year, now.month, now.day);
     final yesterday = DateTime(today.year, today.month, today.day - 1);
 
-    final prefs = await SharedPreferences.getInstance();
-    final lastProcessedRaw = prefs.getString(_autoFilledUntilKey);
-    DateTime? lastProcessedDay;
-    if (lastProcessedRaw != null) {
-      final parsed = DateTime.tryParse(lastProcessedRaw);
-      if (parsed != null) {
-        lastProcessedDay = DateTime(parsed.year, parsed.month, parsed.day);
-      }
-    }
-
-    if (lastProcessedDay != null && !lastProcessedDay.isBefore(yesterday)) {
-      return false;
-    }
-
-    final latestEntry = _entries.first;
-    final latestDay = DateTime(
-      latestEntry.date.year,
-      latestEntry.date.month,
-      latestEntry.date.day,
+    final earliestEntry = _entries.last;
+    final earliestDay = DateTime(
+      earliestEntry.date.year,
+      earliestEntry.date.month,
+      earliestEntry.date.day,
     );
 
-    if (!latestDay.isBefore(yesterday)) {
-      await prefs.setString(_autoFilledUntilKey, yesterday.toIso8601String());
-      return false;
-    }
+    if (earliestDay.isAfter(yesterday)) return false;
 
-    var startDay = DateTime(latestDay.year, latestDay.month, latestDay.day + 1);
-    if (lastProcessedDay != null && !lastProcessedDay.isBefore(latestDay)) {
-      startDay = DateTime(
-        lastProcessedDay.year,
-        lastProcessedDay.month,
-        lastProcessedDay.day + 1,
-      );
+    // _entries está ordenado descendente, así que la primera entrada de cada día es la más reciente.
+    final latestWeightByDay = <DateTime, double>{};
+    for (final entry in _entries) {
+      final dayKey = DateTime(entry.date.year, entry.date.month, entry.date.day);
+      latestWeightByDay.putIfAbsent(dayKey, () => entry.weightKg);
     }
 
     final missingEntries = <WeightEntry>[];
-    var day = startDay;
+    double? lastKnownWeight;
+    var day = earliestDay;
 
     while (!day.isAfter(yesterday)) {
-      final monthStr = day.month.toString().padLeft(2, '0');
-      final dayStr = day.day.toString().padLeft(2, '0');
-      missingEntries.add(
-        WeightEntry(
-          id: 'auto_${day.year}_${monthStr}_$dayStr',
-          date: day,
-          weightKg: latestEntry.weightKg,
-          isAuto: true,
-        ),
-      );
+      if (latestWeightByDay.containsKey(day)) {
+        lastKnownWeight = latestWeightByDay[day];
+      } else if (lastKnownWeight != null) {
+        final monthStr = day.month.toString().padLeft(2, '0');
+        final dayStr = day.day.toString().padLeft(2, '0');
+        missingEntries.add(
+          WeightEntry(
+            id: 'auto_${day.year}_${monthStr}_$dayStr',
+            date: day,
+            weightKg: lastKnownWeight,
+            isAuto: true,
+          ),
+        );
+      }
       day = DateTime(day.year, day.month, day.day + 1);
     }
-
-    await prefs.setString(_autoFilledUntilKey, yesterday.toIso8601String());
 
     if (missingEntries.isNotEmpty) {
       await _db.insertEntries(missingEntries);
       _entries.addAll(missingEntries);
-      _sortEntriesAndCalculateDeltas();
+      await _recalculateAndPersistDeltas();
       return true;
     }
 
@@ -184,7 +167,7 @@ class WeightService extends ChangeNotifier {
     await _db.insertEntry(newEntry);
 
     _entries.add(newEntry);
-    _sortEntriesAndCalculateDeltas();
+    await _recalculateAndPersistDeltas();
 
     notifyListeners();
   }
@@ -193,7 +176,7 @@ class WeightService extends ChangeNotifier {
     await _db.deleteEntry(id);
 
     _entries.removeWhere((entry) => entry.id == id);
-    _sortEntriesAndCalculateDeltas();
+    await _recalculateAndPersistDeltas();
 
     notifyListeners();
   }
@@ -202,7 +185,7 @@ class WeightService extends ChangeNotifier {
     await _db.insertEntry(entry);
 
     _entries.add(entry);
-    _sortEntriesAndCalculateDeltas();
+    await _recalculateAndPersistDeltas();
 
     notifyListeners();
   }
@@ -227,7 +210,7 @@ class WeightService extends ChangeNotifier {
     await _db.updateEntry(updated);
 
     _entries[index] = updated;
-    _sortEntriesAndCalculateDeltas();
+    await _recalculateAndPersistDeltas();
 
     notifyListeners();
   }
@@ -347,7 +330,7 @@ class WeightService extends ChangeNotifier {
       await _db.replaceAllEntries(importedEntries);
 
       _entries = importedEntries;
-      _sortEntriesAndCalculateDeltas();
+      await _recalculateAndPersistDeltas();
 
       notifyListeners();
       return true;
@@ -443,7 +426,7 @@ class WeightService extends ChangeNotifier {
       await _db.replaceAllEntries(importedEntries);
 
       _entries = importedEntries;
-      _sortEntriesAndCalculateDeltas();
+      await _recalculateAndPersistDeltas();
 
       notifyListeners();
       return true;
@@ -460,7 +443,6 @@ class WeightService extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_legacyEntriesKey);
     await prefs.remove(_legacyProfileKey);
-    await prefs.remove(_autoFilledUntilKey);
 
     _entries = [];
 
@@ -551,20 +533,34 @@ class WeightService extends ChangeNotifier {
     return rows;
   }
 
-  void _sortEntriesAndCalculateDeltas() {
+  Future<void> _recalculateAndPersistDeltas() async {
+    final changedEntries = _sortEntriesAndCalculateDeltas();
+    if (changedEntries.isNotEmpty) {
+      await _db.insertEntries(changedEntries);
+    }
+  }
+
+  List<WeightEntry> _sortEntriesAndCalculateDeltas() {
     _entries.sort((a, b) => b.date.compareTo(a.date));
+    final changedEntries = <WeightEntry>[];
 
     for (var i = 0; i < _entries.length; i++) {
+      final double newDelta;
       if (i == _entries.length - 1) {
-        _entries[i] = _entries[i].copyWith(delta: 0.0);
+        newDelta = 0.0;
       } else {
         final previousWeight = _entries[i + 1].weightKg;
-        final delta = _entries[i].weightKg - previousWeight;
+        final rawDelta = _entries[i].weightKg - previousWeight;
+        newDelta = double.parse(rawDelta.toStringAsFixed(1));
+      }
 
-        _entries[i] = _entries[i].copyWith(
-          delta: double.parse(delta.toStringAsFixed(1)),
-        );
+      if (_entries[i].delta != newDelta) {
+        final updated = _entries[i].copyWith(delta: newDelta);
+        _entries[i] = updated;
+        changedEntries.add(updated);
       }
     }
+
+    return changedEntries;
   }
 }
