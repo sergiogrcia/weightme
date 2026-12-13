@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../widgets/app_bottom_navigation.dart';
 import 'add_weight_screen.dart';
 import 'home_screen.dart';
+import 'onboarding_screen.dart';
 import 'profile_screen.dart';
 
 class AppShell extends StatefulWidget {
@@ -63,6 +64,10 @@ class _AppShellState extends State<AppShell> {
       builder: (context, child) {
         if (!_weightService.isInitialized) {
           return const Scaffold(backgroundColor: AppColors.background);
+        }
+
+        if (_weightService.entries.isEmpty) {
+          return OnboardingScreen(weightService: _weightService);
         }
 
         return Scaffold(
