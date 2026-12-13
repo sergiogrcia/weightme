@@ -5,6 +5,7 @@ class WeightEntry {
     required this.weightKg,
     this.note,
     this.delta = 0.0,
+    this.isAuto = false,
   });
 
   final String id;
@@ -12,6 +13,7 @@ class WeightEntry {
   final double weightKg;
   final String? note;
   final double delta; // positivo = subió, negativo = bajó, 0 = igual
+  final bool isAuto;
 
   int get day => date.day;
 
@@ -56,6 +58,7 @@ class WeightEntry {
     'weightKg': weightKg,
     'note': note,
     'delta': delta,
+    'isAuto': isAuto,
   };
 
   factory WeightEntry.fromJson(Map<String, dynamic> json) => WeightEntry(
@@ -64,6 +67,7 @@ class WeightEntry {
     weightKg: (json['weightKg'] as num).toDouble(),
     note: json['note'] as String?,
     delta: (json['delta'] as num?)?.toDouble() ?? 0.0,
+    isAuto: json['isAuto'] == true || json['isAuto'] == 1,
   );
 
   WeightEntry copyWith({
@@ -72,6 +76,7 @@ class WeightEntry {
     double? weightKg,
     String? note,
     double? delta,
+    bool? isAuto,
   }) {
     return WeightEntry(
       id: id ?? this.id,
@@ -79,6 +84,7 @@ class WeightEntry {
       weightKg: weightKg ?? this.weightKg,
       note: note ?? this.note,
       delta: delta ?? this.delta,
+      isAuto: isAuto ?? this.isAuto,
     );
   }
 }

@@ -16,7 +16,7 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int _currentIndex = 0;
   int _addVisitToken = 0;
   final _weightService = WeightService();
@@ -24,11 +24,19 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
 
     _weightService.addListener(_onInitializationComplete);
 
     if (_weightService.isInitialized) {
       _onInitializationComplete();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _weightService.checkMissingPastDays();
     }
   }
 
@@ -41,6 +49,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _weightService.removeListener(_onInitializationComplete);
     _weightService.dispose();
     super.dispose();

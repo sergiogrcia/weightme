@@ -15,6 +15,7 @@ class WeightService extends ChangeNotifier {
 
   static const _legacyEntriesKey = 'weightme_entries_v1';
   static const _legacyProfileKey = 'weightme_profile_v1';
+  static const _autoFilledUntilKey = 'weightme_last_autofill_day_v1';
 
   final DatabaseService _db = DatabaseService();
 
@@ -65,9 +66,90 @@ class WeightService extends ChangeNotifier {
     }
 
     _sortEntriesAndCalculateDeltas();
+    await _fillMissingPastDays();
 
     _isInitialized = true;
     notifyListeners();
+  }
+
+  Future<void> checkMissingPastDays() async {
+    if (!_isInitialized) return;
+
+    final added = await _fillMissingPastDays();
+    if (added) {
+      notifyListeners();
+    }
+  }
+
+  Future<bool> _fillMissingPastDays() async {
+    if (_entries.isEmpty) return false;
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = DateTime(today.year, today.month, today.day - 1);
+
+    final prefs = await SharedPreferences.getInstance();
+    final lastProcessedRaw = prefs.getString(_autoFilledUntilKey);
+    DateTime? lastProcessedDay;
+    if (lastProcessedRaw != null) {
+      final parsed = DateTime.tryParse(lastProcessedRaw);
+      if (parsed != null) {
+        lastProcessedDay = DateTime(parsed.year, parsed.month, parsed.day);
+      }
+    }
+
+    if (lastProcessedDay != null && !lastProcessedDay.isBefore(yesterday)) {
+      return false;
+    }
+
+    final latestEntry = _entries.first;
+    final latestDay = DateTime(
+      latestEntry.date.year,
+      latestEntry.date.month,
+      latestEntry.date.day,
+    );
+
+    if (!latestDay.isBefore(yesterday)) {
+      await prefs.setString(_autoFilledUntilKey, yesterday.toIso8601String());
+      return false;
+    }
+
+    var startDay = DateTime(latestDay.year, latestDay.month, latestDay.day + 1);
+    if (lastProcessedDay != null && !lastProcessedDay.isBefore(latestDay)) {
+      startDay = DateTime(
+        lastProcessedDay.year,
+        lastProcessedDay.month,
+        lastProcessedDay.day + 1,
+      );
+    }
+
+    final missingEntries = <WeightEntry>[];
+    var day = startDay;
+
+    while (!day.isAfter(yesterday)) {
+      final monthStr = day.month.toString().padLeft(2, '0');
+      final dayStr = day.day.toString().padLeft(2, '0');
+      missingEntries.add(
+        WeightEntry(
+          id: 'auto_${day.year}_${monthStr}_$dayStr',
+          date: day,
+          weightKg: latestEntry.weightKg,
+          isAuto: true,
+        ),
+      );
+      day = DateTime(day.year, day.month, day.day + 1);
+    }
+
+    await prefs.setString(_autoFilledUntilKey, yesterday.toIso8601String());
+
+    if (missingEntries.isNotEmpty) {
+      await _db.insertEntries(missingEntries);
+      _entries.addAll(missingEntries);
+      _sortEntriesAndCalculateDeltas();
+      return true;
+    }
+
+    return false;
   }
 
   // REGISTROS
@@ -77,6 +159,21 @@ class WeightService extends ChangeNotifier {
     required DateTime date,
     String? note,
   }) async {
+    final autoEntriesForDay = _entries
+        .where(
+          (entry) =>
+              entry.isAuto &&
+              entry.date.year == date.year &&
+              entry.date.month == date.month &&
+              entry.date.day == date.day,
+        )
+        .toList();
+
+    for (final autoEntry in autoEntriesForDay) {
+      await _db.deleteEntry(autoEntry.id);
+      _entries.removeWhere((entry) => entry.id == autoEntry.id);
+    }
+
     final newEntry = WeightEntry(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       date: date,
@@ -124,6 +221,7 @@ class WeightService extends ChangeNotifier {
       weightKg: weightKg,
       date: date ?? _entries[index].date,
       note: note,
+      isAuto: false,
     );
 
     await _db.updateEntry(updated);
@@ -362,6 +460,7 @@ class WeightService extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_legacyEntriesKey);
     await prefs.remove(_legacyProfileKey);
+    await prefs.remove(_autoFilledUntilKey);
 
     _entries = [];
 
